@@ -53,29 +53,35 @@ EntityManager::RequestAdd<ModelRendererComponent>(ball, renderer);
 | Lambert・HalfLambert | ＋ Emissive |
 | Phong・BlinnPhong | ＋ Specular（ハイライトの色。黒なら無し）・Shininess・Emissive |
 | PBR | ＋ Metallic・Roughness・Emissive（Ambient は IBL が無いときだけ） |
-| Toon | ＋ Emissive・Toon の Shade Color・Threshold・Softness |
+| Toon | ＋ Emissive・Toon の Shade Color・Threshold・Softness・Rim〜 |
 
 色は「マテリアルの Base Color（mtl の Kd・glTF の baseColorFactor）× `color` × テクスチャ」。
 
 自己発光は「Emissive（mtl の Ke・glTF の emissiveFactor）× Emissive Intensity（glTF の KHR_materials_emissive_strength）× 自己発光のテクスチャ（mtl の map_Ke・glTF の emissiveTexture）」。光の計算の後に足すので、ライトが無くても光る。Emissive Intensity を 1 より大きくすると HDR の明るさになり、ブルームで光る（Blender の Emission Strength がそのまま入る）。`color`・`intensity` は掛からない。自己発光のテクスチャは物の色と同じ UV で読む。
 
 ### トゥーンの陰（Shading：Toon）
-光の当たり具合を「光の側」と「陰の側」の2段に分ける（アニメ調）。値は `MaterialParams::toon`（`ToonParams`）。Model Renderer は Inspector の **Toon**、Primitive Renderer・Elastic Surface・Polygon Renderer は Material の **Toon Shade Color〜Toon Softness**。
+光の当たり具合を「光の側」と「陰の側」の2段に分ける（アニメ調）。値は `MaterialParams::toon`（`ToonParams`）。Model Renderer は Inspector の **Toon**、Primitive Renderer・Elastic Surface・Polygon Renderer は Material の **Toon Shade Color〜Rim Light Mix**。
 
 | 値 | 中身 |
 |---|---|
 | Shade Color（`shadeColor`） | 陰の側で物の色に掛ける色（sRGB。白なら陰が無い）。既定は少し青紫で、黒く濁らない陰になる。掛ける色なので、テクスチャの模様は陰の中でも残る |
 | Threshold（`threshold`） | 光と陰の境目（0〜1）。光の当たり具合（光に正面 1・真横 0.5・真後ろ 0）がこれより小さい所が陰。大きいほど陰が広い |
 | Softness（`softness`） | 境目のぼかしの幅（0 でくっきり） |
+| Rim Color（`rimColor`）・Rim Intensity（`rimIntensity`） | リムライト（縁の明るい線）の色と明るさ。**Intensity 0（既定）なら縁は無い**。光の計算の後に足すので、物の色が暗くても光る。1 より大きいと HDR の明るさになり、ブルームで光る |
+| Rim Width（`rimWidth`） | 縁の幅（0〜1）。カメラから見て面が横を向いている所ほど縁になる。大きいほど内側まで広がる |
+| Rim Softness（`rimSoftness`） | 縁の内側の境目のぼかしの幅（0 でくっきり） |
+| Rim Light Mix（`rimLightMix`） | 平行光源に合わせる割合。0：どの向きの縁にも同じ色で出る。1（既定）：光の当たる側の縁だけに出て、光の色と影が掛かる |
 
 - 地面に落ちた影（平行光源の影）の中も、陰の色になる（黒く抜けない）。影の Strength もそのまま効く。
 - 点光源・スポットライトも同じ2段で、減衰を掛けて足す。環境光（IBL）は足さない。
-- 保存のキーは `toonShadeColor`・`toonThreshold`・`toonSoftness`（Timeline の値のトラックもこの名前）。例は Sandbox の `ToonShadingTest` シーン。
+- リムライトは平行光源だけに合わせる（点光源・スポットライトでは縁は出ない）。縁は面の向きで決まるので、箱のような平らな面は、斜めから見ると面全体が光ることがある（丸いモデル向け）。
+- 保存のキーは `toonShadeColor`・`toonThreshold`・`toonSoftness`・`rimColor`・`rimIntensity`・`rimWidth`・`rimSoftness`・`rimLightMix`（Timeline の値のトラックもこの名前。`rimIntensity` を動かすと縁を光らせる・消すができる）。例は Sandbox の `ToonShadingTest` シーン。
 
 ```cpp
 renderer.shadingType = ShadingType::Toon;
 renderer.material.toon.shadeColor = {0.6f, 0.5f, 0.8f}; // 陰を濃い紫寄りに
 renderer.material.toon.softness = 0.0f;                 // 境目をくっきり
+renderer.material.toon.rimIntensity = 1.5f;             // 光の当たる側の縁を明るく（Rim Light Mix 既定の 1）
 ```
 
 ## モデル無しで形を出す（Primitive Renderer）
@@ -91,7 +97,7 @@ renderer.material.toon.softness = 0.0f;                 // 境目をくっきり
 | Material → Texture・UV Scale | 貼る画像と、1枚の大きさ（1面を1として。0.5 なら1面に2回くり返す） |
 | Material → Shading | `Unlit`（色そのまま）／`HalfLambert`（既定）／`BlinnPhong`（ハイライト）／`PBR`（金属感・粗さ）／`Toon`（アニメ調の2段の陰）など。値の使い方は上の表と同じ |
 | Material → Specular〜Emissive Intensity | 光沢・金属感・自己発光とその強さ（`MaterialParams`） |
-| Material → Toon Shade Color〜Toon Softness | Toon の陰の色・境目・ぼかし（上の「トゥーンの陰」） |
+| Material → Toon Shade Color〜Rim Light Mix | Toon の陰の色・境目・ぼかしと、リムライト（上の「トゥーンの陰」） |
 
 - 大きさは Transform の Scale。Collider の初期値（球の半径 0.5・箱の 1×1×1）と同じ大きさなので、Scale だけ変えれば見た目と当たりがそろう。
 - 円柱・筒の側面のテクスチャは、U が周り（1 周で 0〜1）、V が高さ（上が 0・下が 1）。筒を `Additive`・`Unlit` にして、上が黒・下が明るい縦のグラデーション（ギザギザでもよい）を貼ると、下が明るく上へ消えていく光の壁になる（加算では黒が透明と同じに見える）。広がる輪（衝撃波）にするときは Scale の X・Z を大きくする。床に立てるときは、真ん中が原点なので Position の Y を高さの半分だけ上げる。例は Sandbox の `ShockwaveTest` シーン。

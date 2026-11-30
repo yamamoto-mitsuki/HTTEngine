@@ -198,10 +198,14 @@ struct Material3dData {
 	Vector3 toonShadeColor = {1.0f, 1.0f, 1.0f};    // 陰の側で物の色に掛ける色（リニア）
 	float toonThreshold = 0.5f;                     // 光と陰の境目（光の当たり具合 0〜1 の上の位置）
 	float toonSoftness = 0.05f;                     // 境目のぼかしの幅
-	float toonPad[3] = {};                          // 16 バイトにそろえる余り（後でリムライトなどを入れる）
+	float rimWidth = 0.3f;                          // リムライトの幅（0〜1）
+	float rimSoftness = 0.05f;                      // リムライトの内側の境目のぼかしの幅
+	float rimLightMix = 1.0f;                       // 平行光源に合わせる割合（0：どこでも 1：光の当たる側だけ）
+	Vector3 rimColor = {0.0f, 0.0f, 0.0f};          // リムライトの色（リニア。Rim Color × Rim Intensity。黒なら縁は無い）
+	float rimPad = 0.0f;                            // 16 バイトにそろえる余り
 };
 // HLSL の定数バッファは 16 バイトずつに詰めるので、並びを変えたら .hlsli も同じに直す（大きさがずれたら、ここで止まる）
-static_assert(sizeof(Material3dData) == 224,"Material3dData の大きさが ModelSurface.hlsli の ModelMaterial と違います");
+static_assert(sizeof(Material3dData) == 240,"Material3dData の大きさが ModelSurface.hlsli の ModelMaterial と違います");
 
 // ===== Line3D用マテリアル(b0, PS) =====
 struct MaterialLineData {

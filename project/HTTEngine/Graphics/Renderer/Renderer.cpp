@@ -60,6 +60,12 @@ void Renderer::ApplyToon(MaterialValues& values, const ToonParams& toon) {
 	values.toonShadeColor = SrgbToLinear(toon.shadeColor);
 	values.toonThreshold = std::clamp(toon.threshold, 0.0f, 1.0f);
 	values.toonSoftness = (std::max)(toon.softness, 0.0f);
+	// リムライトの色は、Model Renderer の Color・Intensity と同じく「sRGB の色 × 明るさの倍率（リニアで掛ける）」→ リニア
+	const Vector4 rim = SrgbToLinear(ApplyIntensity({toon.rimColor.x, toon.rimColor.y, toon.rimColor.z, 1.0f}, (std::max)(toon.rimIntensity, 0.0f)));
+	values.rimColor = {rim.x, rim.y, rim.z};
+	values.rimWidth = std::clamp(toon.rimWidth, 0.0f, 1.0f);
+	values.rimSoftness = (std::max)(toon.rimSoftness, 0.0f);
+	values.rimLightMix = std::clamp(toon.rimLightMix, 0.0f, 1.0f);
 }
 
 // ===== モデルのマテリアルの枠1つに使うマテリアルを決める =====
@@ -112,6 +118,10 @@ Material3dData Renderer::MakeMaterial3dData(const MaterialValues& values, const 
 	material.toonShadeColor = values.toonShadeColor;
 	material.toonThreshold = values.toonThreshold;
 	material.toonSoftness = values.toonSoftness;
+	material.rimColor = values.rimColor;
+	material.rimWidth = values.rimWidth;
+	material.rimSoftness = values.rimSoftness;
+	material.rimLightMix = values.rimLightMix;
 	return material;
 }
 

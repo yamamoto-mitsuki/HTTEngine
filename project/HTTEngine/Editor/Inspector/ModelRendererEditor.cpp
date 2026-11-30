@@ -138,6 +138,13 @@ void ModelRendererEditor::DrawComponent(ModelRendererComponent& render) const {
 		ui.ColorField("Shade Color", toon.shadeColor, Tip("陰の側で物の色に掛ける色（白なら陰が無い）。黒に近づけず、少し青紫などに寄せると、濁らないアニメらしい陰になる"));
 		ui.Field("Threshold", toon.threshold, Range(0.0f, 1.0f).Tip("光と陰の境目。光の当たり具合（光に正面 1・真横 0.5・真後ろ 0）がこれより小さい所が陰になる。大きいほど陰が広い"));
 		ui.Field("Softness", toon.softness, Range(0.0f, 1.0f).Tip("境目のぼかしの幅（0 でくっきり。大きいほどなめらか）"));
+		// --- リムライト（縁の明るい線）---
+		ImGui::SeparatorText("Rim Light");
+		ui.ColorField("Rim Color", toon.rimColor, Tip("縁に足す色"));
+		ui.Field("Rim Intensity", toon.rimIntensity, AtLeast(0.0f).Tip("縁の明るさ（Rim Color に掛ける）。0 なら縁は無い。1 より大きくすると HDR の明るさになり、ブルーム（Threshold 1）で光る"));
+		ui.Field("Rim Width", toon.rimWidth, Range(0.0f, 1.0f).Tip("縁の幅。カメラから見て面が横を向いている所ほど縁になる。大きいほど内側まで広がる"));
+		ui.Field("Rim Softness", toon.rimSoftness, Range(0.0f, 1.0f).Tip("縁の内側の境目のぼかしの幅（0 でくっきり）"));
+		ui.Field("Rim Light Mix", toon.rimLightMix, Range(0.0f, 1.0f).Tip("平行光源にどれだけ合わせるか。0：どの向きの縁にも同じ色で出る 1：光の当たる側の縁だけに出て、光の色と影が掛かる"));
 		ImGui::TreePop();
 	}
 

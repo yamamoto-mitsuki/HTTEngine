@@ -87,6 +87,11 @@ void DescribeModelRenderer(ComponentUI& ui, ModelRendererComponent& value) {
 	ui.ColorField("toonShadeColor", value.material.toon.shadeColor);
 	ui.Field("toonThreshold", value.material.toon.threshold);
 	ui.Field("toonSoftness", value.material.toon.softness);
+	ui.ColorField("rimColor", value.material.toon.rimColor);
+	ui.Field("rimIntensity", value.material.toon.rimIntensity); // Timeline の値のトラックからは、この名前で動かす（光らせる・消す）
+	ui.Field("rimWidth", value.material.toon.rimWidth);
+	ui.Field("rimSoftness", value.material.toon.rimSoftness);
+	ui.Field("rimLightMix", value.material.toon.rimLightMix);
 	// --- ディゾルブ（前のシーンには無いキーなので、読むときは既定のまま＝消えない）---
 	ui.Field("dissolve", value.dissolve.amount); // Timeline の値のトラックからは、この名前で動かす
 	ui.Field("dissolveEdgeWidth", value.dissolve.edgeWidth);

@@ -555,6 +555,10 @@ private:
 		Vector3 toonShadeColor = {1.0f, 1.0f, 1.0f};  // 陰の側で物の色に掛ける色（リニア。白なら陰なし）
 		float toonThreshold = 0.5f;                   // 光と陰の境目
 		float toonSoftness = 0.05f;                   // 境目のぼかしの幅
+		Vector3 rimColor = {0.0f, 0.0f, 0.0f};        // リムライトの色（リニア。色 × 強さ。黒なら縁は無い）
+		float rimWidth = 0.3f;                        // リムライトの幅
+		float rimSoftness = 0.05f;                    // リムライトの内側の境目のぼかしの幅
+		float rimLightMix = 1.0f;                     // 平行光源に合わせる割合
 	};
 
 	// Inspector の値（MaterialParams。色は sRGB）→ MaterialValues（色はリニア）。テクスチャは持たないので 0

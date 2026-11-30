@@ -146,9 +146,62 @@
 					"enabled": true,
 					"model": "HTTEngine/Resources/Model/human/walk.gltf",
 					"texture": "",
-					"shadingType": "Toon"
+					"shadingType": "Toon",
+					"rimColor": [1.0, 0.95, 0.85],
+					"rimIntensity": 1.5,
+					"rimWidth": 0.25,
+					"rimSoftness": 0.02
+				}
+			}
+		},
+		{
+			"id": 8,
+			"name": "Sphere (Toon Rim Light Mix 1)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [-3.0, 1.0, -3.5],
+					"rotation": [0.0, 0.0, 0.0],
+					"scale": [2.0, 2.0, 2.0]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Sphere",
+					"color": [0.2, 0.35, 0.85, 1.0],
+					"shadingType": "Toon",
+					"rimColor": [1.0, 1.0, 1.0],
+					"rimIntensity": 1.5,
+					"rimWidth": 0.3,
+					"rimSoftness": 0.02,
+					"rimLightMix": 1.0
+				}
+			}
+		},
+		{
+			"id": 9,
+			"name": "Sphere (Toon Rim Light Mix 0)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [0.0, 1.0, -3.5],
+					"rotation": [0.0, 0.0, 0.0],
+					"scale": [2.0, 2.0, 2.0]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Sphere",
+					"color": [0.2, 0.35, 0.85, 1.0],
+					"shadingType": "Toon",
+					"rimColor": [0.3, 1.0, 0.6],
+					"rimIntensity": 3.0,
+					"rimWidth": 0.3,
+					"rimSoftness": 0.1,
+					"rimLightMix": 0.0
 				}
 			}
 		}
+
 	]
 }

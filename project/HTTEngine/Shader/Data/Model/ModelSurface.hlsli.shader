@@ -11,7 +11,7 @@ stage: Include
 #include "DissolveNoise.hlsli"
 
 // ===== マテリアル =====
-// C++ の Material3dData（ShaderConstants.h）と同じ並び。大きさは C++ の static_assert で 224 バイトに止めている
+// C++ の Material3dData（ShaderConstants.h）と同じ並び。大きさは C++ の static_assert で 240 バイトに止めている
 struct ModelMaterial
 {
     float32_t4 tint;         // 物ごとの色（Model Renderer の Color × Intensity。リニア）
@@ -38,7 +38,11 @@ struct ModelMaterial
     float32_t3 toonShadeColor;    // 陰の側で物の色に掛ける色（リニア）
     float toonThreshold;          // 光と陰の境目（光の当たり具合 0〜1 の上の位置）
     float toonSoftness;           // 境目のぼかしの幅
-    float32_t3 toonPad;           // 16 バイトにそろえる余り
+    float rimWidth;               // リムライトの幅（0〜1）
+    float rimSoftness;            // リムライトの内側の境目のぼかしの幅
+    float rimLightMix;            // 平行光源に合わせる割合（0：どこでも 1：光の当たる側だけ）
+    float32_t3 rimColor;          // リムライトの色（リニア。Rim Color × Rim Intensity。黒なら縁は無い）
+    float rimPad;                 // 16 バイトにそろえる余り
 };
 ConstantBuffer<ModelMaterial> gMaterial : register(b20);
 

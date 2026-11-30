@@ -155,6 +155,11 @@ void PrimitiveRenderSystem::DescribeMaterial(ComponentUI& ui, PrimitiveMaterial&
 	ui.ColorField(label("Toon Shade Color", "toonShadeColor").c_str(), toon.shadeColor, Tip("Toon の陰の側で物の色に掛ける色（白なら陰が無い）。黒に近づけず、少し青紫などに寄せると、濁らないアニメらしい陰になる"));
 	ui.Field(label("Toon Threshold", "toonThreshold").c_str(), toon.threshold, Range(0.0f, 1.0f).Tip("Toon の光と陰の境目。光の当たり具合（光に正面 1・真横 0.5・真後ろ 0）がこれより小さい所が陰になる。大きいほど陰が広い"));
 	ui.Field(label("Toon Softness", "toonSoftness").c_str(), toon.softness, Range(0.0f, 1.0f).Tip("Toon の境目のぼかしの幅（0 でくっきり。大きいほどなめらか）"));
+	ui.ColorField(label("Rim Color", "rimColor").c_str(), toon.rimColor, Tip("Toon のリムライト（縁の明るい線）の色"));
+	ui.Field(label("Rim Intensity", "rimIntensity").c_str(), toon.rimIntensity, AtLeast(0.0f).Tip("Toon の縁の明るさ（Rim Color に掛ける）。0 なら縁は無い。1 より大きくすると HDR の明るさになり、ブルーム（Threshold 1）で光る"));
+	ui.Field(label("Rim Width", "rimWidth").c_str(), toon.rimWidth, Range(0.0f, 1.0f).Tip("Toon の縁の幅。カメラから見て面が横を向いている所ほど縁になる。大きいほど内側まで広がる"));
+	ui.Field(label("Rim Softness", "rimSoftness").c_str(), toon.rimSoftness, Range(0.0f, 1.0f).Tip("Toon の縁の内側の境目のぼかしの幅（0 でくっきり）"));
+	ui.Field(label("Rim Light Mix", "rimLightMix").c_str(), toon.rimLightMix, Range(0.0f, 1.0f).Tip("Toon の縁を平行光源にどれだけ合わせるか。0：どの向きの縁にも同じ色で出る 1：光の当たる側の縁だけに出て、光の色と影が掛かる"));
 	// ===== デカール =====
 	ui.Field(label("Receive Decals", "receivesDecals").c_str(), material.receivesDecals, Tip("外すと、デカールの箱の中にあっても、この形には塗られない（Opaque のときだけ効く）"));
 	// ===== 影 =====
