@@ -150,6 +150,11 @@ void PrimitiveRenderSystem::DescribeMaterial(ComponentUI& ui, PrimitiveMaterial&
 	ui.Field(label("Roughness", "roughness").c_str(), material.params.roughness, Range(0.0f, 1.0f).Tip("表面の粗さ（PBR。0=鏡のよう 1=ざらざら）"));
 	ui.ColorField(label("Emissive", "emissive").c_str(), material.params.emissive); // 自己発光（Unlit 以外。ライトが無くても光る）
 	ui.Field(label("Emissive Intensity", "emissiveIntensity").c_str(), material.params.emissiveIntensity, AtLeast(0.0f).Tip("自己発光の強さ（Emissive の色に掛ける）。1 より大きくすると HDR の明るさになり、ブルーム（Threshold 1）で光る"));
+	// ===== トゥーンの陰（Toon のときだけ使う）=====
+	ToonParams& toon = material.params.toon;
+	ui.ColorField(label("Toon Shade Color", "toonShadeColor").c_str(), toon.shadeColor, Tip("Toon の陰の側で物の色に掛ける色（白なら陰が無い）。黒に近づけず、少し青紫などに寄せると、濁らないアニメらしい陰になる"));
+	ui.Field(label("Toon Threshold", "toonThreshold").c_str(), toon.threshold, Range(0.0f, 1.0f).Tip("Toon の光と陰の境目。光の当たり具合（光に正面 1・真横 0.5・真後ろ 0）がこれより小さい所が陰になる。大きいほど陰が広い"));
+	ui.Field(label("Toon Softness", "toonSoftness").c_str(), toon.softness, Range(0.0f, 1.0f).Tip("Toon の境目のぼかしの幅（0 でくっきり。大きいほどなめらか）"));
 	// ===== デカール =====
 	ui.Field(label("Receive Decals", "receivesDecals").c_str(), material.receivesDecals, Tip("外すと、デカールの箱の中にあっても、この形には塗られない（Opaque のときだけ効く）"));
 	// ===== 影 =====

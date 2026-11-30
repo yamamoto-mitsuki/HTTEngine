@@ -551,10 +551,16 @@ private:
 		float roughness = 0.5f;                       // 表面の粗さ
 		uint32_t baseColorTexture = 0;                // 物の色のテクスチャ（TextureManager の番号。0 は白）
 		uint32_t emissiveTexture = 0;                 // 自己発光のテクスチャ（TextureManager の番号。0 は白）
+		// --- トゥーンの陰（MaterialParams::toon から。Config が material を持たないときは陰なし）---
+		Vector3 toonShadeColor = {1.0f, 1.0f, 1.0f};  // 陰の側で物の色に掛ける色（リニア。白なら陰なし）
+		float toonThreshold = 0.5f;                   // 光と陰の境目
+		float toonSoftness = 0.05f;                   // 境目のぼかしの幅
 	};
 
 	// Inspector の値（MaterialParams。色は sRGB）→ MaterialValues（色はリニア）。テクスチャは持たないので 0
 	static MaterialValues ToMaterialValues(const MaterialParams& params);
+	// トゥーンの陰を MaterialValues に詰める（陰の色は sRGB → リニア。読み込んだマテリアルには無いので、モデルでもいつも Inspector の値から）
+	static void ApplyToon(MaterialValues& values, const ToonParams& toon);
 
 	// モデルのマテリアルの枠1つ（= メッシュが使うマテリアルの番号）に使うマテリアルを決める
 	// 今は「Override なら Inspector の値、でなければ読み込んだ値」。Model Renderer の Texture を選んでいれば、テクスチャだけ差し替える

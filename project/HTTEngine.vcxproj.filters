@@ -1996,6 +1996,9 @@
     <None Include="HTTEngine\Shader\Data\Model\Phong.PS.shader">
       <Filter>HTTEngine\Shader\Data\Model</Filter>
     </None>
+    <None Include="HTTEngine\Shader\Data\Model\Toon.PS.shader">
+      <Filter>HTTEngine\Shader\Data\Model</Filter>
+    </None>
     <None Include="HTTEngine\Shader\Data\Model\Unlit.PS.shader">
       <Filter>HTTEngine\Shader\Data\Model</Filter>
     </None>

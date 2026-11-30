@@ -689,6 +689,7 @@
     <None Include="HTTEngine\Shader\Data\Model\Object3d.VS.shader" />
     <None Include="HTTEngine\Shader\Data\Model\PBR.PS.shader" />
     <None Include="HTTEngine\Shader\Data\Model\Phong.PS.shader" />
+    <None Include="HTTEngine\Shader\Data\Model\Toon.PS.shader" />
     <None Include="HTTEngine\Shader\Data\Model\Unlit.PS.shader" />
     <None Include="HTTEngine\Shader\Data\Particle\Particle.hlsli.shader" />
     <None Include="HTTEngine\Shader\Data\Particle\Particle.PS.shader" />

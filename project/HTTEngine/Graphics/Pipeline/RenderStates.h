@@ -10,6 +10,14 @@
 #include "HTTEngine/Math/MathIncludes.h"
 
 
+// ===== トゥーンの陰（ShadingType::Toon で使う。色はInspectorで選ぶsRGB。Rendererがリニアに直す）=====
+// 光の当たり具合を「光の側」と「陰の側」の2段に分ける。陰の側は、物の色に shadeColor を掛けた色になる
+struct ToonParams {
+	Vector3 shadeColor = {0.7f, 0.65f, 0.85f}; // 陰の側で物の色に掛ける色（sRGB。白なら陰が無い。少し青紫に寄せると、黒く濁らないアニメらしい陰になる）
+	float threshold = 0.5f;                    // 光と陰の境目（0〜1。光の当たり具合がこれより小さい所が陰。0.5 で光に真横の所。大きいほど陰が広い）
+	float softness = 0.05f;                    // 境目のぼかしの幅（0 でくっきり。大きいほどなめらか）
+};
+
 // ===== モデルマテリアルの調整用パラメータ（色はInspectorで選ぶsRGB。Rendererがリニアに直す）=====
 struct MaterialParams {
 	Vector3 ambient = {0.2f, 0.2f, 0.2f};         // Ka: 環境光色
@@ -21,6 +29,7 @@ struct MaterialParams {
 	float metallic = 0.0f;                        // 0=非金属 1=金属
 	float roughness = 0.5f;                       // 0=鏡面 1=完全拡散
 	float alphaCutoff = 0.0f;                     // これ以下のアルファのピクセルを捨てる
+	ToonParams toon;                              // トゥーンの陰（Toon のときだけ使う。読み込んだマテリアルに無いので、Model Renderer では Override に関係なくいつも効く）
 };
 
 // ===== ディゾルブ（モデルを、ノイズの画像で一部だけ消す。物ごとの値。色はInspectorで選ぶsRGB。Rendererがリニアに直す）=====
@@ -66,6 +75,7 @@ enum class ShadingType {
 	Phong,       // PhongReflection
 	BlinnPhong,  // BlinnPhongReflection
 	PBR,         // Cook-Torrance（GGX）物理ベース
+	Toon,        // 光と陰の2段（アニメ調）
 };
 // 選択肢ごとの説明
 constexpr auto EnumTips(ShadingType) {
@@ -77,6 +87,7 @@ constexpr auto EnumTips(ShadingType) {
 	    {Phong, "陰とハイライト（Specular・Shininess）"},
 	    {BlinnPhong, "陰とハイライト（Phong より、ハイライトの広がりが自然）"},
 	    {PBR, "物理ベース（Metallic・Roughness で、金属らしさ・ざらざら具合を決める）"},
+	    {Toon, "アニメ調。光と陰の2段に分ける（Toon の Shade Color・Threshold・Softness）"},
 	});
 }
 

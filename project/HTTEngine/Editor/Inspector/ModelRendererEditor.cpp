@@ -132,6 +132,15 @@ void ModelRendererEditor::DrawComponent(ModelRendererComponent& render) const {
 		ImGui::TreePop();
 	}
 
+	// --- トゥーンの陰（Shading が Toon のときだけ使う。読み込んだマテリアルに無いので、Override に関係なくいつも効く）---
+	if (ImGui::TreeNode("Toon")) {
+		ToonParams& toon = render.material.toon;
+		ui.ColorField("Shade Color", toon.shadeColor, Tip("陰の側で物の色に掛ける色（白なら陰が無い）。黒に近づけず、少し青紫などに寄せると、濁らないアニメらしい陰になる"));
+		ui.Field("Threshold", toon.threshold, Range(0.0f, 1.0f).Tip("光と陰の境目。光の当たり具合（光に正面 1・真横 0.5・真後ろ 0）がこれより小さい所が陰になる。大きいほど陰が広い"));
+		ui.Field("Softness", toon.softness, Range(0.0f, 1.0f).Tip("境目のぼかしの幅（0 でくっきり。大きいほどなめらか）"));
+		ImGui::TreePop();
+	}
+
 	// --- ディゾルブ（ノイズの画像で一部だけ消す）---
 	if (ImGui::TreeNode("Dissolve")) {
 		DissolveParams& dissolve = render.dissolve;

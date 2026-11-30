@@ -194,9 +194,14 @@ struct Material3dData {
 	uint32_t dissolveScale = 1;                     // 画像を並べる回数（1 以上）
 	uint32_t dissolveTextureIndex = 0;              // 模様の画像（gTextures の番号）
 	float dissolvePad = 0.0f;                       // 16 バイトにそろえる余り
+	// --- トゥーンの陰（ToonParams を詰めた物。Toon の PS だけが読む）---
+	Vector3 toonShadeColor = {1.0f, 1.0f, 1.0f};    // 陰の側で物の色に掛ける色（リニア）
+	float toonThreshold = 0.5f;                     // 光と陰の境目（光の当たり具合 0〜1 の上の位置）
+	float toonSoftness = 0.05f;                     // 境目のぼかしの幅
+	float toonPad[3] = {};                          // 16 バイトにそろえる余り（後でリムライトなどを入れる）
 };
 // HLSL の定数バッファは 16 バイトずつに詰めるので、並びを変えたら .hlsli も同じに直す（大きさがずれたら、ここで止まる）
-static_assert(sizeof(Material3dData) == 192,"Material3dData の大きさが ModelSurface.hlsli の ModelMaterial と違います");
+static_assert(sizeof(Material3dData) == 224,"Material3dData の大きさが ModelSurface.hlsli の ModelMaterial と違います");
 
 // ===== Line3D用マテリアル(b0, PS) =====
 struct MaterialLineData {

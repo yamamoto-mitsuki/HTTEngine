@@ -51,7 +51,15 @@ Renderer::MaterialValues Renderer::ToMaterialValues(const MaterialParams& params
 	values.shininess = params.shininess;               // Ns: Shininess 光沢（値が大きいほどハイライトが小さく鋭くなる）
 	values.metallic = params.metallic;
 	values.roughness = params.roughness;
+	ApplyToon(values, params.toon);
 	return values;
+}
+
+// ===== トゥーンの陰を詰める（陰の色は sRGB → リニア）=====
+void Renderer::ApplyToon(MaterialValues& values, const ToonParams& toon) {
+	values.toonShadeColor = SrgbToLinear(toon.shadeColor);
+	values.toonThreshold = std::clamp(toon.threshold, 0.0f, 1.0f);
+	values.toonSoftness = (std::max)(toon.softness, 0.0f);
 }
 
 // ===== モデルのマテリアルの枠1つに使うマテリアルを決める =====
@@ -70,6 +78,8 @@ Renderer::MaterialValues Renderer::ResolveModelMaterial(const ModelConfig& confi
 		values.shininess = imported->shininess;
 		values.metallic = imported->metallic;
 		values.roughness = imported->roughness;
+		// トゥーンの陰は読み込んだマテリアルに無いので、Override に関係なくいつも Inspector の値（切り抜きと同じ）
+		ApplyToon(values, config.material.toon);
 	}
 	// --- テクスチャ（Inspector の上書きにテクスチャは無いので、Override でも読み込んだ物を使う）---
 	if (imported != nullptr) {
@@ -99,6 +109,9 @@ Material3dData Renderer::MakeMaterial3dData(const MaterialValues& values, const 
 	material.roughness = values.roughness;
 	material.emissiveTextureIndex = ResolveTextureIndex(values.emissiveTexture); // 無いときは白（emissive × 強さがそのまま出る）
 	material.emissiveIntensity = values.emissiveIntensity;
+	material.toonShadeColor = values.toonShadeColor;
+	material.toonThreshold = values.toonThreshold;
+	material.toonSoftness = values.toonSoftness;
 	return material;
 }
 

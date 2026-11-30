@@ -11,7 +11,7 @@ stage: Include
 #include "DissolveNoise.hlsli"
 
 // ===== マテリアル =====
-// C++ の Material3dData（ShaderConstants.h）と同じ並び。大きさは C++ の static_assert で 192 バイトに止めている
+// C++ の Material3dData（ShaderConstants.h）と同じ並び。大きさは C++ の static_assert で 224 バイトに止めている
 struct ModelMaterial
 {
     float32_t4 tint;         // 物ごとの色（Model Renderer の Color × Intensity。リニア）
@@ -34,6 +34,11 @@ struct ModelMaterial
     uint dissolveScale;           // 画像を並べる回数
     uint dissolveTextureIndex;    // 模様の画像（gTextures の番号）
     float dissolvePad;            // 16 バイトにそろえる余り
+    // --- トゥーンの陰（C++ の Material3dData と同じ並び。Toon の PS だけが読む）---
+    float32_t3 toonShadeColor;    // 陰の側で物の色に掛ける色（リニア）
+    float toonThreshold;          // 光と陰の境目（光の当たり具合 0〜1 の上の位置）
+    float toonSoftness;           // 境目のぼかしの幅
+    float32_t3 toonPad;           // 16 バイトにそろえる余り
 };
 ConstantBuffer<ModelMaterial> gMaterial : register(b20);
 

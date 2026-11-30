@@ -32,7 +32,7 @@ EntityManager::RequestAdd<ModelRendererComponent>(ball, renderer);
 | `color` | 物ごとの色（`Vector4`。sRGB の RGBA 0〜1）。マテリアルの Base Color とテクスチャに掛ける（白ならマテリアルの色のまま） |
 | `intensity` | 明るさの倍率（色はそのまま。1 より大きいと HDR の明るさになり、ブルームで光る） |
 | `uvTransform` | テクスチャの UV をずらす（Offset）・くり返す（Tiling） |
-| `shadingType` | `Unlit` / `Lambert` / `HalfLambert` / `Phong` / `BlinnPhong` / **`PBR`** |
+| `shadingType` | `Unlit` / `Lambert` / `HalfLambert` / `Phong` / `BlinnPhong` / **`PBR`** / `Toon`（アニメ調の2段の陰。下の「トゥーンの陰」） |
 | `blendMode` | `Normal` / `Add` / `Subtract` / `Multiply` / `Screen` |
 | `rasterizerType` | `SolidBack`（通常） / `SolidNone`（両面） |
 | `depthMode` | `TestWrite`（不透明） / 半透明は書き込みを切る |
@@ -40,7 +40,7 @@ EntityManager::RequestAdd<ModelRendererComponent>(ball, renderer);
 | `receivesDecals` | false ならデカールを受けない（不透明なときだけ効く） |
 | `castsShadows` | false なら平行光源の影を落とさない（不透明なときだけ落とす。影を受けるのはそのまま。[9章](09-Light.md#影平行光源)） |
 | `enabled` | falseで描かない |
-| `material`・`overrideMaterial` | Base Color・Ambient〜Roughness・Alpha Cutoff。**`overrideMaterial` が true のときだけ、読み込んだマテリアル（mtl / glTF）の値の代わりに、全部のメッシュに同じ値を使う**（テクスチャは読み込んだ物のまま）。Inspector の Material で値を触ると自動で入る。Material の「Model Materials」に読み込んだマテリアルの一覧が出て、**Copy** でその値を写せる。Alpha Cutoff だけは Override に関係なくいつも効く |
+| `material`・`overrideMaterial` | Base Color・Ambient〜Roughness・Alpha Cutoff。**`overrideMaterial` が true のときだけ、読み込んだマテリアル（mtl / glTF）の値の代わりに、全部のメッシュに同じ値を使う**（テクスチャは読み込んだ物のまま）。Inspector の Material で値を触ると自動で入る。Material の「Model Materials」に読み込んだマテリアルの一覧が出て、**Copy** でその値を写せる。Alpha Cutoff と Toon（`material.toon`）は Override に関係なくいつも効く |
 | `dissolve`（Amount・Edge Width・Edge Color・Edge Intensity・Scale・Noise Texture） | 一部だけ消す。UV の上で Noise Texture（灰色。**`Textures/Noise` のフォルダ**＝ゲームの `resources/Textures/Noise/` とエンジンの `HTTEngine/Resources/Textures/Noise/` から選ぶ。空なら既定の雲の模様）を読み、Amount から決まるしきい値より暗い所を捨て（不透明のまま。深度・影も消える）、境目を Edge Color × Edge Intensity で光らせる（Unlit でも）。Amount 0 で全部見える・1 で全部消える。画像は暗い所から消え、明るさの分布で Amount の効き方が決まる（既定の画像は平坦化してあり、ほぼ一定の速さ）。Scale は画像を UV の 0〜1 に並べる回数（整数）。**UV が要る**（無いと一度に全部消える）。UV の継ぎ目で模様が途切れることがある（筒を開いた u の端は、継ぎ目なしの画像と整数の Scale でつながる）。Script は `renderer->dissolve.amount = rate;`、Timeline の値のトラックは property `dissolve` |
 
 > **PBR のモデルは、シーンが環境光（IBL）を持っていないと描かれない。** `DefaultScene` は持っている。自分で書いたシーンは `IBLEnvironment` を `MakeFromHDR` して、`GetEnvironment()` で返す（2章）。空の光の強さは Environment Light Component で決める（9章「環境光（空の光）」）。
@@ -53,10 +53,30 @@ EntityManager::RequestAdd<ModelRendererComponent>(ball, renderer);
 | Lambert・HalfLambert | ＋ Emissive |
 | Phong・BlinnPhong | ＋ Specular（ハイライトの色。黒なら無し）・Shininess・Emissive |
 | PBR | ＋ Metallic・Roughness・Emissive（Ambient は IBL が無いときだけ） |
+| Toon | ＋ Emissive・Toon の Shade Color・Threshold・Softness |
 
 色は「マテリアルの Base Color（mtl の Kd・glTF の baseColorFactor）× `color` × テクスチャ」。
 
 自己発光は「Emissive（mtl の Ke・glTF の emissiveFactor）× Emissive Intensity（glTF の KHR_materials_emissive_strength）× 自己発光のテクスチャ（mtl の map_Ke・glTF の emissiveTexture）」。光の計算の後に足すので、ライトが無くても光る。Emissive Intensity を 1 より大きくすると HDR の明るさになり、ブルームで光る（Blender の Emission Strength がそのまま入る）。`color`・`intensity` は掛からない。自己発光のテクスチャは物の色と同じ UV で読む。
+
+### トゥーンの陰（Shading：Toon）
+光の当たり具合を「光の側」と「陰の側」の2段に分ける（アニメ調）。値は `MaterialParams::toon`（`ToonParams`）。Model Renderer は Inspector の **Toon**、Primitive Renderer・Elastic Surface・Polygon Renderer は Material の **Toon Shade Color〜Toon Softness**。
+
+| 値 | 中身 |
+|---|---|
+| Shade Color（`shadeColor`） | 陰の側で物の色に掛ける色（sRGB。白なら陰が無い）。既定は少し青紫で、黒く濁らない陰になる。掛ける色なので、テクスチャの模様は陰の中でも残る |
+| Threshold（`threshold`） | 光と陰の境目（0〜1）。光の当たり具合（光に正面 1・真横 0.5・真後ろ 0）がこれより小さい所が陰。大きいほど陰が広い |
+| Softness（`softness`） | 境目のぼかしの幅（0 でくっきり） |
+
+- 地面に落ちた影（平行光源の影）の中も、陰の色になる（黒く抜けない）。影の Strength もそのまま効く。
+- 点光源・スポットライトも同じ2段で、減衰を掛けて足す。環境光（IBL）は足さない。
+- 保存のキーは `toonShadeColor`・`toonThreshold`・`toonSoftness`（Timeline の値のトラックもこの名前）。例は Sandbox の `ToonShadingTest` シーン。
+
+```cpp
+renderer.shadingType = ShadingType::Toon;
+renderer.material.toon.shadeColor = {0.6f, 0.5f, 0.8f}; // 陰を濃い紫寄りに
+renderer.material.toon.softness = 0.0f;                 // 境目をくっきり
+```
 
 ## モデル無しで形を出す（Primitive Renderer）
 
@@ -69,8 +89,9 @@ EntityManager::RequestAdd<ModelRendererComponent>(ball, renderer);
 | Material → Intensity | 明るさの倍率（色はそのまま。1 より大きいと HDR の明るさになり、ブルームで光る） |
 | Material → Surface | `Opaque`（不透明）／`Transparent`（Color の A の分だけ透ける。氷・水）／`Additive`（色を足して光る）。Transparent・Additive は奥行きを書かずに、不透明な物の後でカメラから遠い順に描く |
 | Material → Texture・UV Scale | 貼る画像と、1枚の大きさ（1面を1として。0.5 なら1面に2回くり返す） |
-| Material → Shading | `Unlit`（色そのまま）／`HalfLambert`（既定）／`BlinnPhong`（ハイライト）／`PBR`（金属感・粗さ）など。値の使い方は上の表と同じ |
+| Material → Shading | `Unlit`（色そのまま）／`HalfLambert`（既定）／`BlinnPhong`（ハイライト）／`PBR`（金属感・粗さ）／`Toon`（アニメ調の2段の陰）など。値の使い方は上の表と同じ |
 | Material → Specular〜Emissive Intensity | 光沢・金属感・自己発光とその強さ（`MaterialParams`） |
+| Material → Toon Shade Color〜Toon Softness | Toon の陰の色・境目・ぼかし（上の「トゥーンの陰」） |
 
 - 大きさは Transform の Scale。Collider の初期値（球の半径 0.5・箱の 1×1×1）と同じ大きさなので、Scale だけ変えれば見た目と当たりがそろう。
 - 円柱・筒の側面のテクスチャは、U が周り（1 周で 0〜1）、V が高さ（上が 0・下が 1）。筒を `Additive`・`Unlit` にして、上が黒・下が明るい縦のグラデーション（ギザギザでもよい）を貼ると、下が明るく上へ消えていく光の壁になる（加算では黒が透明と同じに見える）。広がる輪（衝撃波）にするときは Scale の X・Z を大きくする。床に立てるときは、真ん中が原点なので Position の Y を高さの半分だけ上げる。例は Sandbox の `ShockwaveTest` シーン。
