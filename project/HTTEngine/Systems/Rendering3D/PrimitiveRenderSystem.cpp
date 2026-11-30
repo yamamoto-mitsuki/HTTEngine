@@ -160,6 +160,12 @@ void PrimitiveRenderSystem::DescribeMaterial(ComponentUI& ui, PrimitiveMaterial&
 	ui.Field(label("Rim Width", "rimWidth").c_str(), toon.rimWidth, Range(0.0f, 1.0f).Tip("Toon の縁の幅。カメラから見て面が横を向いている所ほど縁になる。大きいほど内側まで広がる"));
 	ui.Field(label("Rim Softness", "rimSoftness").c_str(), toon.rimSoftness, Range(0.0f, 1.0f).Tip("Toon の縁の内側の境目のぼかしの幅（0 でくっきり）"));
 	ui.Field(label("Rim Light Mix", "rimLightMix").c_str(), toon.rimLightMix, Range(0.0f, 1.0f).Tip("Toon の縁を平行光源にどれだけ合わせるか。0：どの向きの縁にも同じ色で出る 1：光の当たる側の縁だけに出て、光の色と影が掛かる"));
+	// ===== 輪郭線（どの Shading でも使える。Opaque のときだけ）=====
+	OutlineParams& outline = material.params.outline;
+	ui.Field(label("Outline Width", "outlineWidth").c_str(), outline.width, AtLeast(0.0f).Drag(0.0005f).Tip("輪郭線の太さ（0 なら線は無い）。Keep Screen Width のときは、カメラから 1m の所での太さ（m。0.003〜0.006 くらい）。外すとワールドの太さ（m）。Opaque のときだけ。箱は角で法線が分かれているので、角で線が切れる"));
+	ui.ColorField(label("Outline Color", "outlineColor").c_str(), outline.color, Tip("輪郭線の色"));
+	ui.Field(label("Outline Base Color Mix", "outlineBaseColorMix").c_str(), outline.baseColorMix, Range(0.0f, 1.0f).Tip("輪郭線の色に物の色をどれだけ掛けるか。0：線の色そのまま 1：線の色 × 物の色（物の色の濃い線）"));
+	ui.Field(label("Outline Keep Screen Width", "outlineKeepScreenWidth").c_str(), outline.keepScreenWidth, Tip("入れると、遠くても画面の上で同じ太さに見える。外すとワールドの太さで、遠いほど細い"));
 	// ===== デカール =====
 	ui.Field(label("Receive Decals", "receivesDecals").c_str(), material.receivesDecals, Tip("外すと、デカールの箱の中にあっても、この形には塗られない（Opaque のときだけ効く）"));
 	// ===== 影 =====

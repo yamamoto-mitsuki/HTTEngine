@@ -52,7 +52,16 @@ Renderer::MaterialValues Renderer::ToMaterialValues(const MaterialParams& params
 	values.metallic = params.metallic;
 	values.roughness = params.roughness;
 	ApplyToon(values, params.toon);
+	ApplyOutline(values, params.outline);
 	return values;
+}
+
+// ===== 輪郭線を詰める（線の色は sRGB → リニア）=====
+void Renderer::ApplyOutline(MaterialValues& values, const OutlineParams& outline) {
+	values.outlineColor = SrgbToLinear(outline.color);
+	values.outlineWidth = (std::max)(outline.width, 0.0f);
+	values.outlineBaseColorMix = std::clamp(outline.baseColorMix, 0.0f, 1.0f);
+	values.outlineKeepScreenWidth = outline.keepScreenWidth;
 }
 
 // ===== トゥーンの陰を詰める（陰の色は sRGB → リニア）=====
@@ -84,8 +93,9 @@ Renderer::MaterialValues Renderer::ResolveModelMaterial(const ModelConfig& confi
 		values.shininess = imported->shininess;
 		values.metallic = imported->metallic;
 		values.roughness = imported->roughness;
-		// トゥーンの陰は読み込んだマテリアルに無いので、Override に関係なくいつも Inspector の値（切り抜きと同じ）
+		// トゥーンの陰・輪郭線は読み込んだマテリアルに無いので、Override に関係なくいつも Inspector の値（切り抜きと同じ）
 		ApplyToon(values, config.material.toon);
+		ApplyOutline(values, config.material.outline);
 	}
 	// --- テクスチャ（Inspector の上書きにテクスチャは無いので、Override でも読み込んだ物を使う）---
 	if (imported != nullptr) {
@@ -122,6 +132,10 @@ Material3dData Renderer::MakeMaterial3dData(const MaterialValues& values, const 
 	material.rimWidth = values.rimWidth;
 	material.rimSoftness = values.rimSoftness;
 	material.rimLightMix = values.rimLightMix;
+	material.outlineColor = values.outlineColor;
+	material.outlineWidth = values.outlineWidth;
+	material.outlineBaseColorMix = values.outlineBaseColorMix;
+	material.outlineKeepScreenWidth = values.outlineKeepScreenWidth ? 1u : 0u;
 	return material;
 }
 

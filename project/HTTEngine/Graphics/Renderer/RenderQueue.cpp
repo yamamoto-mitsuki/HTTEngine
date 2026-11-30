@@ -206,14 +206,25 @@ bool RenderQueue::IsDrawnInPass(const MeshRequest& req, MeshPass pass) {
 	case MeshPass::ShadowCaster:
 	    // 深度を書く物のうち、影の落とす物だけ。エディタのグリッド・ギズモ（Default以外の層）
 		return req.depthMode == DepthMode::TestWrite && req.castsShadows && req.layer == DrawLayer::Default;
+	case MeshPass::Outline:
+	    // 深度を書く物のうち、輪郭線の太さがある物だけ（Model・Primitive の Outline の Width）
+		return req.depthMode == DepthMode::TestWrite && req.materialData.outlineWidth > 0.0f;
 	}
 	return false;
 }
 
 // ===== そのパスのPSOKey =====
 PSOKey RenderQueue::MakeMeshPSOKey(const MeshRequest& req, MeshPass pass) {
-	if (pass == MeshPass::Color) {
+	switch (pass) {
+	case MeshPass::Color:
 		return PSOManager::GetPSOKey(req.category, req.shadingType, req.blendMode, req.rasterizerType, req.depthMode, req.stencilMode);
+	case MeshPass::Outline:
+		// 線は不透明で、深度を書く。表の面を描かないのは PSOManager がパスで決める（物の RasterizerType は使わないので、どれでも同じ PSO にする）
+		// デカールが線に塗られないように、受けない印（ステンシル）を書く
+		return PSOManager::GetPSOKey(req.category, req.shadingType, BlendMode::Normal, RasterizerType::SolidBack, DepthMode::TestWrite, StencilMode::MarkNoDecal, pass);
+	case MeshPass::DepthPrepass:
+	case MeshPass::ShadowCaster:
+		break;
 	}
 	// 深度だけのパスは色を出さないので、ブレンドは何でもよい。ステンシルは、色を塗るパスで書く
 	return PSOManager::GetPSOKey(req.category, req.shadingType, BlendMode::Normal, req.rasterizerType, DepthMode::TestWrite, StencilMode::None, pass);
@@ -234,6 +245,8 @@ void RenderQueue::SortOpaqueMeshes() {
 void RenderQueue::FlushOpaqueMesh(const std::wstring& windowTitle, D3D12_GPU_VIRTUAL_ADDRESS cameraCB, D3D12_GPU_VIRTUAL_ADDRESS shadowCB) {
 	SortOpaqueMeshes();
 	FlushMeshList(instance_->opaqueMeshRequests_, windowTitle, cameraCB, shadowCB, MeshPass::Color, "Opaque");
+	// 輪郭線：色を塗った後に、膨らませた裏の面を描く（物の色の深度と比べるので、物の外にはみ出た所だけが残る）
+	FlushMeshList(instance_->opaqueMeshRequests_, windowTitle, cameraCB, 0, MeshPass::Outline, "Outline");
 }
 
 // ===== 深度プリパス =====

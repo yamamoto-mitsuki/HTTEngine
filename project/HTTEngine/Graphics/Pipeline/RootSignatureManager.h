@@ -88,6 +88,12 @@ public:
 	static void AddPixelStage(std::vector<MergedBind>& binds, const std::vector<ShaderResourceBinding>& ps);
 
 	/// <summary>
+	/// VS1本分のリソースを足す（同じRootSignatureで、別のVSのPSOも作るとき）
+	/// <para>もうある物は足さない（PSだけが使っていた物は、別のVSからも見えるようにする）</para>
+	/// </summary>
+	static void AddVertexStage(std::vector<MergedBind>& binds, const std::vector<ShaderResourceBinding>& vs);
+
+	/// <summary>
 	/// 自動でRootSignature作成
 	/// </summary>
 	static RootSignatureInfo MakeRootSignatureInfo(const std::vector<MergedBind>& binds);

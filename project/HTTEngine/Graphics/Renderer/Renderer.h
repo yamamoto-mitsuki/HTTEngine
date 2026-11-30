@@ -559,12 +559,19 @@ private:
 		float rimWidth = 0.3f;                        // リムライトの幅
 		float rimSoftness = 0.05f;                    // リムライトの内側の境目のぼかしの幅
 		float rimLightMix = 1.0f;                     // 平行光源に合わせる割合
+		// --- 輪郭線（MaterialParams::outline から。Config が material を持たないときは線なし）---
+		Vector3 outlineColor = {0.0f, 0.0f, 0.0f};    // 線の色（リニア）
+		float outlineWidth = 0.0f;                    // 線の太さ（0 なら線なし）
+		float outlineBaseColorMix = 0.0f;             // 線の色に物の色を掛ける割合
+		bool outlineKeepScreenWidth = true;           // カメラからの距離を太さに掛けるか
 	};
 
 	// Inspector の値（MaterialParams。色は sRGB）→ MaterialValues（色はリニア）。テクスチャは持たないので 0
 	static MaterialValues ToMaterialValues(const MaterialParams& params);
 	// トゥーンの陰を MaterialValues に詰める（陰の色は sRGB → リニア。読み込んだマテリアルには無いので、モデルでもいつも Inspector の値から）
 	static void ApplyToon(MaterialValues& values, const ToonParams& toon);
+	// 輪郭線を MaterialValues に詰める（線の色は sRGB → リニア。読み込んだマテリアルには無いので、モデルでもいつも Inspector の値から）
+	static void ApplyOutline(MaterialValues& values, const OutlineParams& outline);
 
 	// モデルのマテリアルの枠1つ（= メッシュが使うマテリアルの番号）に使うマテリアルを決める
 	// 今は「Override なら Inspector の値、でなければ読み込んだ値」。Model Renderer の Texture を選んでいれば、テクスチャだけ差し替える

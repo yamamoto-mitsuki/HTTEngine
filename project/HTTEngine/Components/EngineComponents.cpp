@@ -92,6 +92,11 @@ void DescribeModelRenderer(ComponentUI& ui, ModelRendererComponent& value) {
 	ui.Field("rimWidth", value.material.toon.rimWidth);
 	ui.Field("rimSoftness", value.material.toon.rimSoftness);
 	ui.Field("rimLightMix", value.material.toon.rimLightMix);
+	// --- 輪郭線（前のシーンには無いキーなので、読むときは既定のまま＝線なし）---
+	ui.Field("outlineWidth", value.material.outline.width); // Timeline の値のトラックからは、この名前で動かす
+	ui.ColorField("outlineColor", value.material.outline.color);
+	ui.Field("outlineBaseColorMix", value.material.outline.baseColorMix);
+	ui.Field("outlineKeepScreenWidth", value.material.outline.keepScreenWidth);
 	// --- ディゾルブ（前のシーンには無いキーなので、読むときは既定のまま＝消えない）---
 	ui.Field("dissolve", value.dissolve.amount); // Timeline の値のトラックからは、この名前で動かす
 	ui.Field("dissolveEdgeWidth", value.dissolve.edgeWidth);

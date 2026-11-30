@@ -203,9 +203,15 @@ struct Material3dData {
 	float rimLightMix = 1.0f;                       // 平行光源に合わせる割合（0：どこでも 1：光の当たる側だけ）
 	Vector3 rimColor = {0.0f, 0.0f, 0.0f};          // リムライトの色（リニア。Rim Color × Rim Intensity。黒なら縁は無い）
 	float rimPad = 0.0f;                            // 16 バイトにそろえる余り
+	// --- 輪郭線（OutlineParams を詰めた物。輪郭線のパスの VS・PS だけが読む）---
+	Vector3 outlineColor = {0.0f, 0.0f, 0.0f};      // 線の色（リニア）
+	float outlineWidth = 0.0f;                      // 線の太さ（0 なら輪郭線のパスで描かない）
+	float outlineBaseColorMix = 0.0f;               // 線の色に物の色を掛ける割合
+	uint32_t outlineKeepScreenWidth = 1;            // 1：カメラからの距離を太さに掛ける（画面の上で同じ太さ） 0：ワールドの太さ
+	float outlinePad[2] = {};                       // 16 バイトにそろえる余り
 };
 // HLSL の定数バッファは 16 バイトずつに詰めるので、並びを変えたら .hlsli も同じに直す（大きさがずれたら、ここで止まる）
-static_assert(sizeof(Material3dData) == 240,"Material3dData の大きさが ModelSurface.hlsli の ModelMaterial と違います");
+static_assert(sizeof(Material3dData) == 272,"Material3dData の大きさが ModelSurface.hlsli の ModelMaterial と違います");
 
 // ===== Line3D用マテリアル(b0, PS) =====
 struct MaterialLineData {

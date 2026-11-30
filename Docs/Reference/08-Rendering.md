@@ -40,7 +40,7 @@ EntityManager::RequestAdd<ModelRendererComponent>(ball, renderer);
 | `receivesDecals` | false ならデカールを受けない（不透明なときだけ効く） |
 | `castsShadows` | false なら平行光源の影を落とさない（不透明なときだけ落とす。影を受けるのはそのまま。[9章](09-Light.md#影平行光源)） |
 | `enabled` | falseで描かない |
-| `material`・`overrideMaterial` | Base Color・Ambient〜Roughness・Alpha Cutoff。**`overrideMaterial` が true のときだけ、読み込んだマテリアル（mtl / glTF）の値の代わりに、全部のメッシュに同じ値を使う**（テクスチャは読み込んだ物のまま）。Inspector の Material で値を触ると自動で入る。Material の「Model Materials」に読み込んだマテリアルの一覧が出て、**Copy** でその値を写せる。Alpha Cutoff と Toon（`material.toon`）は Override に関係なくいつも効く |
+| `material`・`overrideMaterial` | Base Color・Ambient〜Roughness・Alpha Cutoff。**`overrideMaterial` が true のときだけ、読み込んだマテリアル（mtl / glTF）の値の代わりに、全部のメッシュに同じ値を使う**（テクスチャは読み込んだ物のまま）。Inspector の Material で値を触ると自動で入る。Material の「Model Materials」に読み込んだマテリアルの一覧が出て、**Copy** でその値を写せる。Alpha Cutoff・Toon（`material.toon`）・輪郭線（`material.outline`）は Override に関係なくいつも効く |
 | `dissolve`（Amount・Edge Width・Edge Color・Edge Intensity・Scale・Noise Texture） | 一部だけ消す。UV の上で Noise Texture（灰色。**`Textures/Noise` のフォルダ**＝ゲームの `resources/Textures/Noise/` とエンジンの `HTTEngine/Resources/Textures/Noise/` から選ぶ。空なら既定の雲の模様）を読み、Amount から決まるしきい値より暗い所を捨て（不透明のまま。深度・影も消える）、境目を Edge Color × Edge Intensity で光らせる（Unlit でも）。Amount 0 で全部見える・1 で全部消える。画像は暗い所から消え、明るさの分布で Amount の効き方が決まる（既定の画像は平坦化してあり、ほぼ一定の速さ）。Scale は画像を UV の 0〜1 に並べる回数（整数）。**UV が要る**（無いと一度に全部消える）。UV の継ぎ目で模様が途切れることがある（筒を開いた u の端は、継ぎ目なしの画像と整数の Scale でつながる）。Script は `renderer->dissolve.amount = rate;`、Timeline の値のトラックは property `dissolve` |
 
 > **PBR のモデルは、シーンが環境光（IBL）を持っていないと描かれない。** `DefaultScene` は持っている。自分で書いたシーンは `IBLEnvironment` を `MakeFromHDR` して、`GetEnvironment()` で返す（2章）。空の光の強さは Environment Light Component で決める（9章「環境光（空の光）」）。
@@ -84,6 +84,27 @@ renderer.material.toon.softness = 0.0f;                 // 境目をくっきり
 renderer.material.toon.rimIntensity = 1.5f;             // 光の当たる側の縁を明るく（Rim Light Mix 既定の 1）
 ```
 
+### 輪郭線（Outline。背面法）
+物を塗った後に、同じメッシュを法線の向きに少し膨らませ、裏の面だけを線の色で描く。元の物より外にはみ出た所が線に見える。**どの Shading でも使える**（Toon でなくてよい）。値は `MaterialParams::outline`（`OutlineParams`）。Model Renderer は Inspector の **Outline**、Primitive Renderer・Elastic Surface・Polygon Renderer は Material の **Outline Width〜Outline Keep Screen Width**。
+
+| 値 | 中身 |
+|---|---|
+| Width（`width`） | 線の太さ。**0（既定）なら線は無い**。Keep Screen Width のときはカメラから 1m の所での太さ（m。0.003〜0.006 くらい）、外すとワールドの太さ（m） |
+| Color（`color`） | 線の色（sRGB）。既定は少し紫寄りの黒 |
+| Base Color Mix（`baseColorMix`） | 線の色に物の色をどれだけ掛けるか（0：線の色そのまま 1：線の色 × 物の色＝物の色の濃い線） |
+| Keep Screen Width（`keepScreenWidth`） | true（既定）：カメラからの距離を太さに掛け、遠くても画面の上で同じ太さに見える。false：ワールドの太さ（遠いほど細い） |
+
+- 線が出るのは**不透明な物（深度を書く物）だけ**。半透明（Transparent・Additive）には出ない。
+- 光は当てない（線の色のまま）。霧は掛かる。切り抜き（Alpha Cutoff）・ディゾルブで消えた所は線も消える。デカールは線に塗られない。線は影を落とさない。スキンのあるモデルも、曲げた後の形に線が付く。
+- **角のある形**（Primitive の箱・ローポリの硬い角）は、角で法線が分かれているので、角で線が切れる。丸い形・キャラ向け。へこんだ所（脇の下など）は、線が内側に食い込むことがある。
+- 線の付いた物は、メッシュをもう1回描く（`MeshPass::Outline`。GPU のプロファイラでは「Outline/〜」）。
+- 保存のキーは `outlineWidth`・`outlineColor`・`outlineBaseColorMix`・`outlineKeepScreenWidth`（Timeline の値のトラックもこの名前）。例は Sandbox の `ToonShadingTest` シーン。
+
+```cpp
+renderer.material.outline.width = 0.004f;      // カメラから 1m の所で 4mm の太さ（遠くても画面の上で同じ太さ）
+renderer.material.outline.baseColorMix = 1.0f; // 物の色の濃い線にする（線の色 × 物の色）
+```
+
 ## モデル無しで形を出す（Primitive Renderer）
 
 **Add Component → Rendering3D → Primitive Renderer**（`PrimitiveRendererComponent`）。モデルのファイルを使わずに、球・箱・円柱・筒を描く（Unity の 3D Object → Sphere / Cube / Cylinder の見た目の所）。
@@ -98,6 +119,7 @@ renderer.material.toon.rimIntensity = 1.5f;             // 光の当たる側の
 | Material → Shading | `Unlit`（色そのまま）／`HalfLambert`（既定）／`BlinnPhong`（ハイライト）／`PBR`（金属感・粗さ）／`Toon`（アニメ調の2段の陰）など。値の使い方は上の表と同じ |
 | Material → Specular〜Emissive Intensity | 光沢・金属感・自己発光とその強さ（`MaterialParams`） |
 | Material → Toon Shade Color〜Rim Light Mix | Toon の陰の色・境目・ぼかしと、リムライト（上の「トゥーンの陰」） |
+| Material → Outline Width〜Outline Keep Screen Width | 輪郭線（上の「輪郭線」。Opaque のときだけ。箱は角で線が切れる） |
 
 - 大きさは Transform の Scale。Collider の初期値（球の半径 0.5・箱の 1×1×1）と同じ大きさなので、Scale だけ変えれば見た目と当たりがそろう。
 - 円柱・筒の側面のテクスチャは、U が周り（1 周で 0〜1）、V が高さ（上が 0・下が 1）。筒を `Additive`・`Unlit` にして、上が黒・下が明るい縦のグラデーション（ギザギザでもよい）を貼ると、下が明るく上へ消えていく光の壁になる（加算では黒が透明と同じに見える）。広がる輪（衝撃波）にするときは Scale の X・Z を大きくする。床に立てるときは、真ん中が原点なので Position の Y を高さの半分だけ上げる。例は Sandbox の `ShockwaveTest` シーン。

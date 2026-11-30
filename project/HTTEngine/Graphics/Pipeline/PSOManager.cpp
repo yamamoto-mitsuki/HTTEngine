@@ -16,9 +16,43 @@ std::unique_ptr<PSOManager> PSOManager::instance_ = nullptr;
 namespace {
 // 深度だけのパスのPS。Modelの切り抜き（ModelSurface.hlsli）だけして色は出さない
 const std::string kDepthOnlyPSName = "ModelDepthPS";
+// 輪郭線のパスのVS・PS。どの Model の Shader でも同じ物を使う（VS で膨らませ、PS で線の色を塗る）
+const std::string kOutlineVSName = "ModelOutlineVS";
+const std::string kOutlinePSName = "ModelOutlinePS";
+
+// ===== 深度だけのパスか（RTV を結ばない）=====
+bool IsDepthOnlyPass(MeshPass pass) { return pass == MeshPass::DepthPrepass || pass == MeshPass::ShadowCaster; }
+
+// ===== そのPSOのVSの名前 =====
+const std::string& GetVertexShaderName(const ProgramEntry& program, MeshPass pass) { return (pass == MeshPass::Outline) ? kOutlineVSName : program.vsName; }
 
 // ===== そのPSOのPSの名前　=====
-const std::string& GetPixelShaderName(const ProgramEntry& program, MeshPass pass) { return (pass == MeshPass::Color) ? program.psName : kDepthOnlyPSName; }
+const std::string& GetPixelShaderName(const ProgramEntry& program, MeshPass pass) {
+	switch (pass) {
+	case MeshPass::Color:
+		return program.psName;
+	case MeshPass::Outline:
+		return kOutlinePSName;
+	case MeshPass::DepthPrepass:
+	case MeshPass::ShadowCaster:
+		return kDepthOnlyPSName;
+	}
+	return program.psName;
+}
+
+// ===== そのパスの RasterizerType の設定 =====
+D3D12_RASTERIZER_DESC MakePassRasterizerDesc(MeshPass pass, RasterizerType type) {
+	switch (pass) {
+	case MeshPass::ShadowCaster:
+		return RenderStates::MakeShadowCasterRasterizerDesc(type); // 面の傾きに合わせて深度をずらす
+	case MeshPass::Outline:
+		return RenderStates::MakeOutlineRasterizerDesc(); // 表の面を描かない（物の設定に関係なく）
+	case MeshPass::Color:
+	case MeshPass::DepthPrepass:
+		return RenderStates::MakeRasterizerDesc(type);
+	}
+	return RenderStates::MakeRasterizerDesc(type);
+}
 
 // ===== 描く形 → 描画先の形式 =====
 // 3D は float の絵（HDR。1 を超える明るさを残す）に描き、2D はトーンマップの後の画面（SDR）に重ねる（SceneRenderer の描く順）
@@ -92,9 +126,12 @@ const RootSignatureInfo& PSOManager::GetRootSignatureInfo(uint32_t id) {
 		const ShaderReflection& vs = ShaderPackageLoader::GetShaderReflection(p.vsName);
 		const ShaderReflection& ps = ShaderPackageLoader::GetShaderReflection(p.psName);
 		auto merged = RootSignatureManager::MergeStages(vs.resources, ps.resources);
-		// Modelは、深度だけのパスのPSOも同じRootSignatureで作る
+		// Modelは、深度だけのパス・輪郭線のパスのPSOも同じRootSignatureで作る
+		// （輪郭線の VS は gMaterial（線の太さ）を読むので、PS だけだった gMaterial が VS からも見えるようになる）
 		if (p.category == DrawCategory::Model) {
 			RootSignatureManager::AddPixelStage(merged, ShaderPackageLoader::GetShaderReflection(kDepthOnlyPSName).resources);
+			RootSignatureManager::AddVertexStage(merged, ShaderPackageLoader::GetShaderReflection(kOutlineVSName).resources);
+			RootSignatureManager::AddPixelStage(merged, ShaderPackageLoader::GetShaderReflection(kOutlinePSName).resources);
 		}
 		slot = RootSignatureManager::MakeRootSignatureInfo(merged);
 		slot.rootSignature->SetName(ConvertString("RootSig_" + p.name).c_str());
@@ -182,9 +219,9 @@ const ComputePipeline& PSOManager::GetComputePipeline(const std::string& csName)
 D3D12_GRAPHICS_PIPELINE_STATE_DESC PSOManager::MakePSO(const PSOKey& key, std::vector<D3D12_INPUT_ELEMENT_DESC>& outElems) {
 	// --- Shaderファイル ---
 	const ProgramEntry& p = ShaderPackageLoader::GetProgramAt(key.shaderProgramID);
-	const bool isDepthOnly = (key.pass != MeshPass::Color); // 深度だけのパス
-	HTT_ASSERT_MSG(!isDepthOnly || p.category == DrawCategory::Model, "深度だけのパスで描けるのはModelだけです。");
-	const ShaderReflection& vs = ShaderPackageLoader::GetShaderReflection(p.vsName);
+	const bool isDepthOnly = IsDepthOnlyPass(key.pass); // 深度だけのパス
+	HTT_ASSERT_MSG(key.pass == MeshPass::Color || p.category == DrawCategory::Model, "色を塗るパスの他（深度だけ・輪郭線）で描けるのはModelだけです。");
+	const ShaderReflection& vs = ShaderPackageLoader::GetShaderReflection(GetVertexShaderName(p, key.pass));
 	const ShaderReflection& ps = ShaderPackageLoader::GetShaderReflection(GetPixelShaderName(p, key.pass));
 	// --- RootSignature ---
 	const RootSignatureInfo& rs = GetRootSignatureInfo(key.shaderProgramID);
@@ -202,7 +239,7 @@ D3D12_GRAPHICS_PIPELINE_STATE_DESC PSOManager::MakePSO(const PSOKey& key, std::v
 	desc.PS = {ps.blob->GetBufferPointer(), ps.blob->GetBufferSize()};
 
 	desc.BlendState = RenderStates::MakeBlendDesc(key.blendMode);
-	desc.RasterizerState = (key.pass == MeshPass::ShadowCaster) ? RenderStates::MakeShadowCasterRasterizerDesc(key.rasterizerType) : RenderStates::MakeRasterizerDesc(key.rasterizerType);
+	desc.RasterizerState = MakePassRasterizerDesc(key.pass, key.rasterizerType);
 	desc.DepthStencilState = RenderStates::MakeDepthStencilDesc(key.depthMode, key.stencilMode);
 	desc.PrimitiveTopologyType = topology;
 	// 描画先

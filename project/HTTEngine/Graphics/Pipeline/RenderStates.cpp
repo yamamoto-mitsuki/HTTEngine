@@ -117,6 +117,17 @@ D3D12_RASTERIZER_DESC RenderStates::MakeShadowCasterRasterizerDesc(RasterizerTyp
 
 
 //=============================================================================
+// 輪郭線を描くときの D3D12_RASTERIZER_DESC
+//=============================================================================
+D3D12_RASTERIZER_DESC RenderStates::MakeOutlineRasterizerDesc() {
+	// 物の RasterizerType に関係なく、表の面を描かない（裏の面だけ）。深度はずらさない（SolidFront は影用のずらしが入っているので使わない）
+	D3D12_RASTERIZER_DESC desc = MakeRasterizerDesc(RasterizerType::SolidBack);
+	desc.CullMode = D3D12_CULL_MODE_FRONT;
+	return desc;
+}
+
+
+//=============================================================================
 // DepthMode・StencilMode → D3D12_DEPTH_STENCIL_DESC
 //=============================================================================
 D3D12_DEPTH_STENCIL_DESC RenderStates::MakeDepthStencilDesc(DepthMode mode, StencilMode stencil) {

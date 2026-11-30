@@ -96,7 +96,8 @@
 					"enabled": true,
 					"shape": "Sphere",
 					"color": [0.85, 0.15, 0.2, 1.0],
-					"shadingType": "Toon"
+					"shadingType": "Toon",
+					"outlineWidth": 0.004
 				}
 			}
 		},
@@ -150,7 +151,8 @@
 					"rimColor": [1.0, 0.95, 0.85],
 					"rimIntensity": 1.5,
 					"rimWidth": 0.25,
-					"rimSoftness": 0.02
+					"rimSoftness": 0.02,
+					"outlineWidth": 0.003
 				}
 			}
 		},
@@ -174,7 +176,10 @@
 					"rimIntensity": 1.5,
 					"rimWidth": 0.3,
 					"rimSoftness": 0.02,
-					"rimLightMix": 1.0
+					"rimLightMix": 1.0,
+					"outlineWidth": 0.005,
+					"outlineBaseColorMix": 1.0,
+					"outlineColor": [0.35, 0.35, 0.45]
 				}
 			}
 		},

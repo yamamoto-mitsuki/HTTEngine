@@ -148,6 +148,16 @@ void ModelRendererEditor::DrawComponent(ModelRendererComponent& render) const {
 		ImGui::TreePop();
 	}
 
+	// --- 輪郭線（どの Shading でも使える。読み込んだマテリアルに無いので、Override に関係なくいつも効く）---
+	if (ImGui::TreeNode("Outline")) {
+		OutlineParams& outline = render.material.outline;
+		ui.Field("Width", outline.width, AtLeast(0.0f).Drag(0.0005f).Tip("線の太さ（0 なら線は無い）。Keep Screen Width のときは、カメラから 1m の所での太さ（m。0.003〜0.006 くらい）。外すとワールドの太さ（m）"));
+		ui.ColorField("Color", outline.color, Tip("線の色"));
+		ui.Field("Base Color Mix", outline.baseColorMix, Range(0.0f, 1.0f).Tip("線の色に物の色をどれだけ掛けるか。0：線の色そのまま 1：線の色 × 物の色（物の色の濃い線）"));
+		ui.Field("Keep Screen Width", outline.keepScreenWidth, Tip("入れると、遠くても画面の上で同じ太さに見える（カメラからの距離を太さに掛ける）。外すとワールドの太さで、遠いほど細い"));
+		ImGui::TreePop();
+	}
+
 	// --- ディゾルブ（ノイズの画像で一部だけ消す）---
 	if (ImGui::TreeNode("Dissolve")) {
 		DissolveParams& dissolve = render.dissolve;

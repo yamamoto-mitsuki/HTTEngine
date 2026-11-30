@@ -60,6 +60,21 @@ void RootSignatureManager::AddPixelStage(std::vector<MergedBind>& binds, const s
 	}
 }
 
+// ===== VS1本分を足す =====
+void RootSignatureManager::AddVertexStage(std::vector<MergedBind>& binds, const std::vector<ShaderResourceBinding>& vs) {
+	// AddPixelStage の逆。同じリソースがあれば、PSだけの物はALLに昇格（VSだけの物はそのまま）。無ければVS専用として追加
+	for (const auto& v : vs) {
+		auto it = std::find_if(binds.begin(), binds.end(), [&](const MergedBind& m) {
+			return m.bind.name == v.name && m.bind.type == v.type && m.bind.registerNumber == v.registerNumber && m.bind.space == v.space;
+		});
+		if (it == binds.end()) {
+			binds.push_back({v, D3D12_SHADER_VISIBILITY_VERTEX}); // VS専用
+		} else if (it->visibility == D3D12_SHADER_VISIBILITY_PIXEL) {
+			it->visibility = D3D12_SHADER_VISIBILITY_ALL; // VSにもPSにもある
+		}
+	}
+}
+
 
 //=============================================================================
 // hlslの変数名を RootBindに変換

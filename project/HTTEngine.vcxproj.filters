@@ -1990,6 +1990,15 @@
     <None Include="HTTEngine\Shader\Data\Model\Object3d.VS.shader">
       <Filter>HTTEngine\Shader\Data\Model</Filter>
     </None>
+    <None Include="HTTEngine\Shader\Data\Model\Object3dWorld.hlsli.shader">
+      <Filter>HTTEngine\Shader\Data\Model</Filter>
+    </None>
+    <None Include="HTTEngine\Shader\Data\Model\ModelOutline.VS.shader">
+      <Filter>HTTEngine\Shader\Data\Model</Filter>
+    </None>
+    <None Include="HTTEngine\Shader\Data\Model\ModelOutline.PS.shader">
+      <Filter>HTTEngine\Shader\Data\Model</Filter>
+    </None>
     <None Include="HTTEngine\Shader\Data\Model\PBR.PS.shader">
       <Filter>HTTEngine\Shader\Data\Model</Filter>
     </None>

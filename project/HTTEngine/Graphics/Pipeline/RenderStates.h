@@ -24,6 +24,16 @@ struct ToonParams {
 	float rimLightMix = 1.0f;                  // 平行光源にどれだけ合わせるか（0：どの向きの縁にも出る 1：光の当たる側の縁だけに出て、光の色が掛かる）
 };
 
+// ===== 輪郭線（背面法。色はInspectorで選ぶsRGB。Rendererがリニアに直す）=====
+// 色を塗った後に、同じメッシュを法線の向きに width だけ膨らませ、裏の面だけを線の色で描く。表の面より外にはみ出た所が線に見える
+// どの Shading でも使える（不透明な物だけ）
+struct OutlineParams {
+	float width = 0.0f;                         // 線の太さ（0 なら線は無い。keepScreenWidth のときはカメラから 1m の所での太さ（m）、外すとワールドの太さ（m））
+	Vector3 color = {0.1f, 0.08f, 0.12f};       // 線の色（sRGB）
+	float baseColorMix = 0.0f;                  // 線の色に物の色をどれだけ掛けるか（0：線の色そのまま 1：線の色 × 物の色＝物の色の濃い線）
+	bool keepScreenWidth = true;                // true：カメラからの距離を掛け、遠くても画面の上で同じ太さにする false：ワールドの太さ（遠いほど細い）
+};
+
 // ===== モデルマテリアルの調整用パラメータ（色はInspectorで選ぶsRGB。Rendererがリニアに直す）=====
 struct MaterialParams {
 	Vector3 ambient = {0.2f, 0.2f, 0.2f};         // Ka: 環境光色
@@ -36,6 +46,7 @@ struct MaterialParams {
 	float roughness = 0.5f;                       // 0=鏡面 1=完全拡散
 	float alphaCutoff = 0.0f;                     // これ以下のアルファのピクセルを捨てる
 	ToonParams toon;                              // トゥーンの陰（Toon のときだけ使う。読み込んだマテリアルに無いので、Model Renderer では Override に関係なくいつも効く）
+	OutlineParams outline;                        // 輪郭線（どの Shading でも使える。読み込んだマテリアルに無いので、Model Renderer では Override に関係なくいつも効く）
 };
 
 // ===== ディゾルブ（モデルを、ノイズの画像で一部だけ消す。物ごとの値。色はInspectorで選ぶsRGB。Rendererがリニアに直す）=====
@@ -170,10 +181,12 @@ enum class StencilMode {
 
 // ===== 3Dのメッシュをどのパスで描くか（同じメッシュを、パスごとに違うPSOで何回か描く）=====
 // 色を塗る前に深度だけのパスを2つ通す（影の深度・深度プリパス） 。どちらもRTVを結ばず、PSは切り抜きだけにする
+// 色を塗った後に、輪郭線のパスを通す（輪郭線のある不透明な物だけ）
 enum class MeshPass {
 	Color,        // 色を塗る（物のShader・Blend・深度・ステンシルのまま）
 	DepthPrepass, // 深度プリパス: カメラから見た深度だけを書く（色を塗る前に一番手前の深度をそろえておく）
 	ShadowCaster, // 影の深度: ライトから見た深度だけを書く（面の傾きに合わせて深度をずらす）
+	Outline,      // 輪郭線: 膨らませた裏の面を、線の色で描く（VS・PS は輪郭線の物。表の面を描かない）
 };
 
 // ===== ビルボード（設定 =====
@@ -270,6 +283,12 @@ public:
 	/// <para>斜めの面は、影の深度の絵の1ピクセルの中の深度が大きく変わる。比べるときに自分の影が縞になる（シャドウアクネ）ので傾くほど奥へずらす</para>
 	/// </summary>
 	static D3D12_RASTERIZER_DESC MakeShadowCasterRasterizerDesc(RasterizerType type);
+
+	/// <summary>
+	/// 輪郭線のパスの RasterizerType の設定（表の面を描かない。深度はずらさない）
+	/// <para>膨らませたメッシュの裏の面だけを描くと、元の面より外にはみ出た所だけが残って線に見える</para>
+	/// </summary>
+	static D3D12_RASTERIZER_DESC MakeOutlineRasterizerDesc();
 
 	/// <summary>
 	/// 引数にいれた DepthMode・StencilMode の設定を返す
