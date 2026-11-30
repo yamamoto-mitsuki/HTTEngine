@@ -18,12 +18,14 @@ struct Vertex2dData {
 	Vector4 position;
 	Vector2 texcoord;
 };
-// 3D頂点データ構造
+// 3D頂点データ構造（Object3dWorld.hlsli の VertexShaderInput・Skinning.CS の Vertex と同じ並び）
 struct Vertex3dData {
 	Vector4 position;
 	Vector2 texcoord;
 	Vector3 normal;
+	Vector3 outlineNormal{}; // 輪郭線で押し出す向き（同じ位置の頂点はみんな同じ向き。OutlineNormal::Build が作る）。0 のままなら輪郭線の VS は normal を使う
 };
+static_assert(sizeof(Vertex3dData) == 48, "Object3dWorld.hlsli の VertexShaderInput・Skinning.CS の Vertex と大きさが違います");
 // パーティクルデータ構造体
 struct VertexParticleData {
 	Vector4 position;

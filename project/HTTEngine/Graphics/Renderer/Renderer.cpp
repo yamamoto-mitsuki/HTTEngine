@@ -12,6 +12,7 @@
 #include "HTTEngine/Graphics/Pipeline/VertexFormat.h"
 #include "HTTEngine/Graphics/Material/MaterialManager.h"
 #include "HTTEngine/Graphics/Model/ModelManager.h"
+#include "HTTEngine/Graphics/Model/OutlineNormal.h"
 #include "HTTEngine/Graphics/Pipeline/ShaderPackageLoader.h"
 #include "HTTEngine/Graphics/Texture/TextureManager.h"
 #include "HTTEngine/Graphics/Renderer/DrawRequest.h"
@@ -760,7 +761,8 @@ Renderer::MeshGeometry Renderer::GenerateSphereGeometry(int subdivision) {
 			geo.vertices.push_back({
 			    {x, y, z, 1.0f},
                 {u, v},
-                {x, y, z}
+                {x, y, z},
+                {x, y, z} // 輪郭線の向き（球は継ぎ目・極で分かれた頂点も法線が同じなので、法線のまま）
             });
 		}
 	}
@@ -845,6 +847,8 @@ Renderer::MeshGeometry Renderer::GenerateCylinderGeometry(int subdivision, bool 
 	} else {
 		addWall(false); // ふたが無いと中が見えるので、内向きの壁を足す（両面描きにすると、内側の法線が外向きのままで陰が逆になる）
 	}
+	// 輪郭線で押し出す向き（ふたと壁の境目で頂点が分かれているので、同じ位置なら同じ向きにする）
+	OutlineNormal::Build(geo.vertices, geo.indices);
 	return geo;
 }
 
@@ -912,6 +916,11 @@ void Renderer::MakeBoxGeometry(const std::array<Vector3, 8>& corners, const Vect
             normal
         });
 		outIndices.insert(outIndices.end(), {base + 0, base + 2, base + 1, base + 2, base + 3, base + 1});
+	}
+	// 輪郭線の向き：箱の中心から角へ（角の3面で分かれた頂点が同じ向きになり、つながったまま膨らむ）
+	// 毎フレーム作る形なので、OutlineNormal::Build（位置で探す表を作る）は使わない
+	for (Vertex3dData& vertex : outVertices) {
+		vertex.outlineNormal = Normalize(Vector3{vertex.position.x - center.x, vertex.position.y - center.y, vertex.position.z - center.z});
 	}
 }
 

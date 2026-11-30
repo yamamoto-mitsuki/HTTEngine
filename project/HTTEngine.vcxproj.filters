@@ -576,6 +576,9 @@
     <ClCompile Include="HTTEngine\Graphics\Model\ModelImporter.cpp">
       <Filter>HTTEngine\Graphics\Model</Filter>
     </ClCompile>
+    <ClCompile Include="HTTEngine\Graphics\Model\OutlineNormal.cpp">
+      <Filter>HTTEngine\Graphics\Model</Filter>
+    </ClCompile>
     <ClCompile Include="HTTEngine\Graphics\Model\DissolveNoise.cpp">
       <Filter>HTTEngine\Graphics\Model</Filter>
     </ClCompile>
@@ -1442,6 +1445,9 @@
       <Filter>HTTEngine\Graphics\Material</Filter>
     </ClInclude>
     <ClInclude Include="HTTEngine\Graphics\Model\ModelImporter.h">
+      <Filter>HTTEngine\Graphics\Model</Filter>
+    </ClInclude>
+    <ClInclude Include="HTTEngine\Graphics\Model\OutlineNormal.h">
       <Filter>HTTEngine\Graphics\Model</Filter>
     </ClInclude>
     <ClInclude Include="HTTEngine\Graphics\Model\DissolveNoise.h">

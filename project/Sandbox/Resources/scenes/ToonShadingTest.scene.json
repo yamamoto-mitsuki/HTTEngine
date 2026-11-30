@@ -206,6 +206,66 @@
 					"rimLightMix": 0.0
 				}
 			}
+		},
+		{
+			"id": 10,
+			"name": "Box (Outline)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [-3.5, 1.0, 3.5],
+					"rotation": [20.0, 35.0, 0.0],
+					"scale": [1.5, 1.5, 1.5]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Box",
+					"color": [0.9, 0.75, 0.3, 1.0],
+					"shadingType": "Toon",
+					"outlineWidth": 0.01
+				}
+			}
+		},
+		{
+			"id": 11,
+			"name": "Cylinder (Outline)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [0.0, 1.0, 3.5],
+					"rotation": [20.0, 0.0, 0.0],
+					"scale": [0.8, 1.0, 0.8]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Cylinder",
+					"color": [0.4, 0.8, 0.5, 1.0],
+					"shadingType": "Toon",
+					"outlineWidth": 0.01
+				}
+			}
+		},
+		{
+			"id": 12,
+			"name": "Hard Edge Model (Outline)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [3.5, 1.2, 3.5],
+					"rotation": [20.0, 35.0, 0.0],
+					"scale": [0.8, 0.8, 0.8]
+				},
+				"Model Renderer": {
+					"enabled": true,
+					"model": "HTTEngine/Resources/Model/AnimatedCube/AnimatedCube.gltf",
+					"texture": "",
+					"shadingType": "Toon",
+					"outlineWidth": 0.01
+				}
+			}
 		}
 
 	]

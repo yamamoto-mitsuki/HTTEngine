@@ -23,6 +23,7 @@ struct Vertex
     float32_t4 position;
     float32_t2 texcoord;
     float32_t3 normal;
+    float32_t3 outlineNormal; // 輪郭線で押し出す向き（法線と同じく曲げる）
 };
 
 // ===== 骨と重み（C++のVertexInfluence と同じ並び）=====
@@ -43,6 +44,21 @@ StructuredBuffer<Vertex> gInputVertices : register(t1);       // 元の頂点（
 StructuredBuffer<VertexInfluence> gInfluences : register(t2); // 骨と重み（VS では頂点バッファのスロット1だった物）
 RWStructuredBuffer<Vertex> gOutputVertices : register(u0);    // 曲げた頂点（SkinnedVertex）
 ConstantBuffer<SkinningInformation> gSkinningInformation : register(b0); // 頂点の数
+
+
+// ===== 向き（法線など）を骨4本で曲げて、重みで混ぜる =====
+// 3x3 で回すだけ（位置の移動は要らない）。混ぜると長さが1でなくなるので戻す
+// 長さ 0 の向き（輪郭線の向きを作っていない頂点）は 0 のまま返す（normalize(0) は NaN になる）
+float32_t3 SkinDirection(float32_t3 direction, VertexInfluence influence)
+{
+    float32_t3 skinned;
+    skinned  = mul(direction, (float32_t3x3) gMatrixPalette[influence.index.x].skeletonSpaceInverseTransposeMatrix) * influence.weight.x;
+    skinned += mul(direction, (float32_t3x3) gMatrixPalette[influence.index.y].skeletonSpaceInverseTransposeMatrix) * influence.weight.y;
+    skinned += mul(direction, (float32_t3x3) gMatrixPalette[influence.index.z].skeletonSpaceInverseTransposeMatrix) * influence.weight.z;
+    skinned += mul(direction, (float32_t3x3) gMatrixPalette[influence.index.w].skeletonSpaceInverseTransposeMatrix) * influence.weight.w;
+    float lengthSq = dot(skinned, skinned);
+    return (lengthSq > 0.0f) ? skinned * rsqrt(lengthSq) : skinned;
+}
 
 
 // 1グループ = 64スレッド
@@ -66,12 +82,9 @@ void main(uint32_t3 dispatchThreadId : SV_DispatchThreadID) {
     skinned.position += mul(input.position, gMatrixPalette[influence.index.z].skeletonSpaceMatrix) * influence.weight.z;
     skinned.position += mul(input.position, gMatrixPalette[influence.index.w].skeletonSpaceMatrix) * influence.weight.w;
     skinned.position.w = 1.0f; // 重みの合計が1なので本当は1のまま。計算の誤差を消しておく
-    // --- 法線（3x3 で回すだけ。位置の移動は要らない）---
-    skinned.normal  = mul(input.normal, (float32_t3x3) gMatrixPalette[influence.index.x].skeletonSpaceInverseTransposeMatrix) * influence.weight.x;
-    skinned.normal += mul(input.normal, (float32_t3x3) gMatrixPalette[influence.index.y].skeletonSpaceInverseTransposeMatrix) * influence.weight.y;
-    skinned.normal += mul(input.normal, (float32_t3x3) gMatrixPalette[influence.index.z].skeletonSpaceInverseTransposeMatrix) * influence.weight.z;
-    skinned.normal += mul(input.normal, (float32_t3x3) gMatrixPalette[influence.index.w].skeletonSpaceInverseTransposeMatrix) * influence.weight.w;
-    skinned.normal = normalize(skinned.normal); // 混ぜると長さが1でなくなるので戻す
+    // --- 法線・輪郭線の向き（SkinDirection。同じ曲げ方）---
+    skinned.normal = SkinDirection(input.normal, influence);
+    skinned.outlineNormal = SkinDirection(input.outlineNormal, influence);
     // --- UV は曲げても変わらない ---
     skinned.texcoord = input.texcoord;
 

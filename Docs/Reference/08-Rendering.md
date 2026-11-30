@@ -85,7 +85,7 @@ renderer.material.toon.rimIntensity = 1.5f;             // 光の当たる側の
 ```
 
 ### 輪郭線（Outline。背面法）
-物を塗った後に、同じメッシュを法線の向きに少し膨らませ、裏の面だけを線の色で描く。元の物より外にはみ出た所が線に見える。**どの Shading でも使える**（Toon でなくてよい）。値は `MaterialParams::outline`（`OutlineParams`）。Model Renderer は Inspector の **Outline**、Primitive Renderer・Elastic Surface・Polygon Renderer は Material の **Outline Width〜Outline Keep Screen Width**。
+物を塗った後に、同じメッシュを輪郭線の向き（`Vertex3dData::outlineNormal`）に少し膨らませ、裏の面だけを線の色で描く。元の物より外にはみ出た所が線に見える。**どの Shading でも使える**（Toon でなくてよい）。値は `MaterialParams::outline`（`OutlineParams`）。Model Renderer は Inspector の **Outline**、Primitive Renderer・Elastic Surface・Polygon Renderer は Material の **Outline Width〜Outline Keep Screen Width**。
 
 | 値 | 中身 |
 |---|---|
@@ -96,7 +96,11 @@ renderer.material.toon.rimIntensity = 1.5f;             // 光の当たる側の
 
 - 線が出るのは**不透明な物（深度を書く物）だけ**。半透明（Transparent・Additive）には出ない。
 - 光は当てない（線の色のまま）。霧は掛かる。切り抜き（Alpha Cutoff）・ディゾルブで消えた所は線も消える。デカールは線に塗られない。線は影を落とさない。スキンのあるモデルも、曲げた後の形に線が付く。
-- **角のある形**（Primitive の箱・ローポリの硬い角）は、角で法線が分かれているので、角で線が切れる。丸い形・キャラ向け。へこんだ所（脇の下など）は、線が内側に食い込むことがある。
+- **角のある形**（Primitive の箱・ローポリの硬い角）も、角で線が切れない。モデルは読み込むとき（`ModelImporter`）に、同じ位置の頂点をまとめて、触れる面の向きを角度で重み付けして平均した向きを `outlineNormal` に入れる（`OutlineNormal::Build`）。陰は今までどおり `normal` で付くので、角のはっきりした見た目は変わらない。Primitive は球・円柱・箱とも作ってある。
+  - 角の所は線が少し細くなる（箱の角で Width の 0.58 倍くらい）。
+  - マテリアルの違うメッシュどうしはまとめないので、1枚の面を2つのマテリアルで塗り分けた境目では線が割れることがある。
+  - へこんだ所（脇の下・パーツの継ぎ目のくぼみ）は、線が内側に食い込むことがある。
+- 自分で並べた形（`DrawMesh`・Trail など）は `outlineNormal` が 0 のままで、そのときは法線の向きに膨らむ（角で切れる）。角で切れないようにしたいときは、頂点と番号を作った後に `OutlineNormal::Build(vertices, indices)` を呼ぶ（位置で探す表を作るので、毎フレーム作る形には向かない）。
 - 線の付いた物は、メッシュをもう1回描く（`MeshPass::Outline`。GPU のプロファイラでは「Outline/〜」）。
 - 保存のキーは `outlineWidth`・`outlineColor`・`outlineBaseColorMix`・`outlineKeepScreenWidth`（Timeline の値のトラックもこの名前）。例は Sandbox の `ToonShadingTest` シーン。
 
@@ -119,7 +123,7 @@ renderer.material.outline.baseColorMix = 1.0f; // 物の色の濃い線にする
 | Material → Shading | `Unlit`（色そのまま）／`HalfLambert`（既定）／`BlinnPhong`（ハイライト）／`PBR`（金属感・粗さ）／`Toon`（アニメ調の2段の陰）など。値の使い方は上の表と同じ |
 | Material → Specular〜Emissive Intensity | 光沢・金属感・自己発光とその強さ（`MaterialParams`） |
 | Material → Toon Shade Color〜Rim Light Mix | Toon の陰の色・境目・ぼかしと、リムライト（上の「トゥーンの陰」） |
-| Material → Outline Width〜Outline Keep Screen Width | 輪郭線（上の「輪郭線」。Opaque のときだけ。箱は角で線が切れる） |
+| Material → Outline Width〜Outline Keep Screen Width | 輪郭線（上の「輪郭線」。Opaque のときだけ） |
 
 - 大きさは Transform の Scale。Collider の初期値（球の半径 0.5・箱の 1×1×1）と同じ大きさなので、Scale だけ変えれば見た目と当たりがそろう。
 - 円柱・筒の側面のテクスチャは、U が周り（1 周で 0〜1）、V が高さ（上が 0・下が 1）。筒を `Additive`・`Unlit` にして、上が黒・下が明るい縦のグラデーション（ギザギザでもよい）を貼ると、下が明るく上へ消えていく光の壁になる（加算では黒が透明と同じに見える）。広がる輪（衝撃波）にするときは Scale の X・Z を大きくする。床に立てるときは、真ん中が原点なので Position の Y を高さの半分だけ上げる。例は Sandbox の `ShockwaveTest` シーン。

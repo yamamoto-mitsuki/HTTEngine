@@ -6,11 +6,12 @@ stage: Include
 // モデルの頂点を、ワールドの位置と法線にする所（色を塗る VS（Object3d.VS）と輪郭線の VS（ModelOutline.VS）で同じ物を使う）
 // 先に "Buffers/Camera.hlsli" と "Buffers/ObjectTransform.hlsli" を include しておく
 
-// ===== VS に入る頂点 =====
+// ===== VS に入る頂点（C++ の Vertex3dData と同じ並び）=====
 struct VertexShaderInput {
-    float32_t4 position : POSITION0;
-    float32_t2 texcoord : TEXCOORD0;
-    float32_t3 normal   : NORMAL0;
+    float32_t4 position      : POSITION0;
+    float32_t2 texcoord      : TEXCOORD0;
+    float32_t3 normal        : NORMAL0;
+    float32_t3 outlineNormal : NORMAL1; // 輪郭線で押し出す向き（輪郭線の VS だけが使う。0 なら normal を使う）
 };
 
 // ===== ローカルの位置・法線 → ワールドの位置・法線 =====

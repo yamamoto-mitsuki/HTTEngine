@@ -10,6 +10,7 @@
 #include "HTTEngine/Diagnostics/LogManager.h"
 #include "HTTEngine/String/ConvertString.h"
 #include "HTTEngine/Graphics/Model/ModelNodeImporter.h"
+#include "HTTEngine/Graphics/Model/OutlineNormal.h"
 
 namespace {
 // ===== メッシュ1つを読む =====
@@ -58,6 +59,8 @@ ModelManager::SubMesh ParseMesh(const aiMesh* mesh, const std::string& filename)
 			subMesh.indices.push_back(face.mIndices[element]);
 		}
 	}
+	// 輪郭線で押し出す向き（角で分かれた頂点も、同じ位置なら同じ向きにする）
+	OutlineNormal::Build(subMesh.vertices, subMesh.indices);
 	return subMesh;
 }
 } // namespace
