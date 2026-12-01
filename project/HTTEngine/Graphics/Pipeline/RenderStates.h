@@ -3,11 +3,15 @@
 #include <string>
 #include <compare>
 #include <cstdint>
+#include <algorithm>
+#include <string_view>
 
 #include <d3d12.h>
 
 #include "HTTEngine/Core/EnumTips.h"
+#include "HTTEngine/Core/FixedList.h"
 #include "HTTEngine/Math/MathIncludes.h"
+#include "HTTEngine/String/FixedString.h"
 
 
 // ===== トゥーンの陰（ShadingType::Toon で使う。色はInspectorで選ぶsRGB。Rendererがリニアに直す）=====
@@ -48,6 +52,32 @@ struct MaterialParams {
 	ToonParams toon;                              // トゥーンの陰（Toon のときだけ使う。読み込んだマテリアルに無いので、Model Renderer では Override に関係なくいつも効く）
 	OutlineParams outline;                        // 輪郭線（どの Shading でも使える。読み込んだマテリアルに無いので、Model Renderer では Override に関係なくいつも効く）
 };
+
+// ===== マテリアルの名前ごとの上書き（Model Renderer。読み込んだマテリアルのうち、名前が合う物だけ色と自己発光を差し替える）=====
+// 色は Inspector で選ぶ sRGB。Renderer がリニアに直す。overrideMaterial（全部のメッシュに同じ値）より後に掛ける
+struct MaterialSlotOverride {
+	FixedString<64> name;                         // 上書きするマテリアルの名前（Inspector の Model Materials に出る名前＝Blender のマテリアル名）。同じ名前の物が2つあれば両方変わる
+	bool overrideBaseColor = false;               // true：baseColor を、読み込んだ物の色の代わりに使う
+	Vector4 baseColor = {1.0f, 1.0f, 1.0f, 1.0f}; // 物の色（sRGB。A は不透明度。Model Renderer の Color とテクスチャに掛ける）
+	bool overrideEmissive = false;                // true：emissive・emissiveIntensity を、読み込んだ自己発光の代わりに使う
+	Vector3 emissive = {0.0f, 0.0f, 0.0f};        // 自己発光の色（sRGB）
+	float emissiveIntensity = 1.0f;               // 自己発光の強さ（emissive に掛ける。1 より大きいと HDR の明るさになり、ブルームで光る）
+};
+
+// 1つのモデルで上書きできるマテリアルの数
+inline constexpr size_t kMaxMaterialSlotOverrides = 8;
+using MaterialSlotOverrides = FixedList<MaterialSlotOverride, kMaxMaterialSlotOverrides>;
+
+// ===== 名前で上書きを探す（無ければ nullptr）=====
+// std::ranges::find_if：条件に合う最初の要素を探す（無ければ end を返す）。FixedList の begin・end は要素のポインタなので、見つけた物はそのままポインタになる
+inline MaterialSlotOverride* FindMaterialSlotOverride(MaterialSlotOverrides& overrides, std::string_view name) {
+	MaterialSlotOverride* found = std::ranges::find_if(overrides, [name](const MaterialSlotOverride& slot) { return slot.name == name; });
+	return found != overrides.end() ? found : nullptr;
+}
+inline const MaterialSlotOverride* FindMaterialSlotOverride(const MaterialSlotOverrides& overrides, std::string_view name) {
+	const MaterialSlotOverride* found = std::ranges::find_if(overrides, [name](const MaterialSlotOverride& slot) { return slot.name == name; });
+	return found != overrides.end() ? found : nullptr;
+}
 
 // ===== ディゾルブ（モデルを、ノイズの画像で一部だけ消す。物ごとの値。色はInspectorで選ぶsRGB。Rendererがリニアに直す）=====
 // UV の上で画像を読み、その値が「しきい値」より小さいピクセルを捨て、残った所の境目を光らせる。CPU 側の読み方は DissolveNoise.h（GPU と同じ読み方）

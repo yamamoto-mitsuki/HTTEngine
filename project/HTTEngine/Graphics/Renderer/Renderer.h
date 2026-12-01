@@ -65,7 +65,8 @@ public:
 		DepthMode depthMode = DepthMode::TestWrite;                // 深度設定
 		MaterialParams material;                                   // マテリアル調整パラメータ
 		bool overrideMaterial = false;                             // true：material を、読み込んだマテリアルの値の代わりに使う（全部のメッシュに同じ値。テクスチャは読み込んだ物のまま）
-		DissolveParams dissolve;                                   // 一部だけ消す（Amount 0 なら何もしない）
+		const MaterialSlotOverrides* slotOverrides = nullptr;      // マテリアルの名前ごとの上書き（nullptr なら無し。overrideMaterial の後に掛ける）
+		DissolveParams dissolve;                                  // 一部だけ消す（Amount 0 なら何もしない）
 		Camera* camera = nullptr;                                  // カメラ設定
 		IBLEnvironment* env = nullptr;                             // 環境光源
 		BillboardMode billboard = BillboardMode::None;             // カメラの方を向かせる（Full / AxisY。cameraが必要）
@@ -572,9 +573,12 @@ private:
 	static void ApplyToon(MaterialValues& values, const ToonParams& toon);
 	// 輪郭線を MaterialValues に詰める（線の色は sRGB → リニア。読み込んだマテリアルには無いので、モデルでもいつも Inspector の値から）
 	static void ApplyOutline(MaterialValues& values, const OutlineParams& outline);
+	// マテリアルの名前ごとの上書き1つを MaterialValues に詰める（入れた所だけ。色は sRGB → リニア）
+	static void ApplyMaterialSlotOverride(MaterialValues& values, const MaterialSlotOverride& slot);
 
 	// モデルのマテリアルの枠1つ（= メッシュが使うマテリアルの番号）に使うマテリアルを決める
-	// 今は「Override なら Inspector の値、でなければ読み込んだ値」。Model Renderer の Texture を選んでいれば、テクスチャだけ差し替える
+	// 「Override なら Inspector の値、でなければ読み込んだ値」の後に、名前が合う上書き（slotOverrides）があれば、その色と自己発光を差し替える
+	// Model Renderer の Texture を選んでいれば、テクスチャだけ差し替える
 	// 後でマテリアルの枠（.material）を作るときは、ここに「枠に .material があればそれ」を足す
 	static MaterialValues ResolveModelMaterial(const ModelConfig& config, uint32_t materialIndex);
 

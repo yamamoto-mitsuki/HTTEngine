@@ -78,6 +78,17 @@ void Renderer::ApplyToon(MaterialValues& values, const ToonParams& toon) {
 	values.rimLightMix = std::clamp(toon.rimLightMix, 0.0f, 1.0f);
 }
 
+// ===== マテリアルの名前ごとの上書きを詰める（色は sRGB → リニア）=====
+void Renderer::ApplyMaterialSlotOverride(MaterialValues& values, const MaterialSlotOverride& slot) {
+	if (slot.overrideBaseColor) {
+		values.baseColor = SrgbToLinear(slot.baseColor); // A（不透明度）はそのまま
+	}
+	if (slot.overrideEmissive) {
+		values.emissive = SrgbToLinear(slot.emissive);
+		values.emissiveIntensity = (std::max)(slot.emissiveIntensity, 0.0f); // 強さは色ではないので直さない（Windows.h の max マクロを避けて括弧で囲む）
+	}
+}
+
 // ===== モデルのマテリアルの枠1つに使うマテリアルを決める =====
 Renderer::MaterialValues Renderer::ResolveModelMaterial(const ModelConfig& config, uint32_t materialIndex) {
 	const ModelManager::ImportedMaterial* imported = ModelManager::GetImportedMaterial(config.modelHandle, materialIndex);
@@ -97,6 +108,12 @@ Renderer::MaterialValues Renderer::ResolveModelMaterial(const ModelConfig& confi
 		// トゥーンの陰・輪郭線は読み込んだマテリアルに無いので、Override に関係なくいつも Inspector の値（切り抜きと同じ）
 		ApplyToon(values, config.material.toon);
 		ApplyOutline(values, config.material.outline);
+	}
+	// --- マテリアルの名前ごとの上書き（Override の後に掛ける。名前が合う枠だけ、色と自己発光を差し替える）---
+	if (imported != nullptr && config.slotOverrides != nullptr) {
+		if (const MaterialSlotOverride* slot = FindMaterialSlotOverride(*config.slotOverrides, imported->name)) {
+			ApplyMaterialSlotOverride(values, *slot);
+		}
 	}
 	// --- テクスチャ（Inspector の上書きにテクスチャは無いので、Override でも読み込んだ物を使う）---
 	if (imported != nullptr) {

@@ -29,6 +29,19 @@ void CopyImportedMaterial(const ModelManager::ImportedMaterial& imported, Materi
 	params.roughness = imported.roughness;
 }
 
+// ===== 名前ごとの上書きに1つ足す =====
+// 値は読み込んだマテリアルから始める（足した直後は見た目が変わらず、そこから色を触ればよい）。読み込んだ色はリニア、欄は sRGB なので直して写す
+void AddMaterialSlotOverride(const ModelManager::ImportedMaterial& imported, MaterialSlotOverrides& overrides) {
+	MaterialSlotOverride slot;
+	slot.name = std::string_view(imported.name); // 63 バイトを超える名前は切れる（切れると合わなくなる）
+	slot.overrideBaseColor = true;
+	slot.baseColor = LinearToSrgb(imported.baseColor); // A（不透明度）はそのまま
+	slot.overrideEmissive = true;
+	slot.emissive = LinearToSrgb(imported.emissive);
+	slot.emissiveIntensity = imported.emissiveIntensity; // 強さは色ではないので、そのまま
+	overrides.PushBack(slot); // 一杯なら足さない（ボタンを押せなくしてある）
+}
+
 // ===== 一覧（番号・色の見本・名前・テクスチャの有無・Copy）=====
 // 番号はマテリアルの枠の番号（メッシュが使うマテリアルの番号）。後で枠ごとに .material を選べるようにするときは、この行に欄が並ぶ
 void DrawImportedMaterials(ModelRendererComponent& render) {
@@ -60,6 +73,15 @@ void DrawImportedMaterials(ModelRendererComponent& render) {
 			render.overrideMaterial = true;
 		}
 		ImGui::SetItemTooltip("このマテリアルの値を下の上書きの値に写して、Override を入れる");
+		// --- 名前ごとの上書きに足す（もう同じ名前があるか、一杯なら押せない）---
+		ImGui::SameLine();
+		const bool hasSlot = FindMaterialSlotOverride(render.slotOverrides, imported.name) != nullptr;
+		ImGui::BeginDisabled(hasSlot || render.slotOverrides.IsFull()); // BeginDisabled〜EndDisabled の間の物を押せなくして、薄く描く
+		if (ImGui::SmallButton("Slot")) {
+			AddMaterialSlotOverride(imported, render.slotOverrides);
+		}
+		ImGui::SetItemTooltip("このマテリアルだけの上書き（Slot Overrides）を、今の値から足す（ほかのマテリアルは変わらない）");
+		ImGui::EndDisabled();
 		ImGui::PopID();
 	}
 }
@@ -129,6 +151,11 @@ void ModelRendererEditor::DrawComponent(ModelRendererComponent& render) const {
 		// 切り抜きは読み込んだマテリアルに無いので、Override に関係なくいつも効く
 		ImGui::DragFloat("Alpha Cutoff", &render.material.alphaCutoff, 0.005f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("これ以下のアルファ（マテリアルの A × テクスチャの A。Color の A は入らない）のピクセルを捨てる（Override に関係なく効く）");
+
+		// ===== マテリアルの名前ごとの上書き（Override の後に掛ける）=====
+		ImGui::SeparatorText("Slot Overrides");
+		ui.ListField("Slot Overrides", render.slotOverrides, &DescribeMaterialSlotOverride, &MakeMaterialSlotOverrideTitle,
+		             Tip("名前が合うマテリアルだけ、色と自己発光を差し替える（Override の後に掛ける）。上の Model Materials の Slot で足せる"));
 		ImGui::TreePop();
 	}
 

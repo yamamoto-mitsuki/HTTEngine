@@ -45,6 +45,7 @@ void ModelRenderSystem::Draw(Handle<Entity> root, Camera* camera, IBLEnvironment
 		config.uvTransform = render.uvTransform;
 		config.material = render.material;
 		config.overrideMaterial = render.overrideMaterial;
+		config.slotOverrides = &render.slotOverrides; // DrawModel の中で読み終わるので、指したままでよい
 		config.dissolve = render.dissolve;
 		config.shadingType = render.shadingType;
 		config.blendMode = render.blendMode;

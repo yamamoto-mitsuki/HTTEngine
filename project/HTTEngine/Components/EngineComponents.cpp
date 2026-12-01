@@ -16,6 +16,25 @@
 // ここは保存の名前を決めるだけなので、ラベルはメンバ変数の名前にそろえる
 // Componentに項目を足したら、ここにも1行足す（足し忘れると、その項目は保存されず、Stopで初期値に戻る）
 
+//=============================================================================
+// ModelRenderer のマテリアルの名前ごとの上書き（Inspector の ModelRendererEditor からも使う）
+//=============================================================================
+// ===== 要素1つの見せ方（"表示名###保存のキー"。保存のキーはメンバ変数の名前にそろえる）=====
+void DescribeMaterialSlotOverride(ComponentUI& ui, MaterialSlotOverride& value) {
+	ui.Field("Material###name", value.name, Tip("上書きするマテリアルの名前（Model Materials の一覧に出る名前）。同じ名前のマテリアルが2つあれば両方変わる"));
+	ui.Field("Override Base Color###overrideBaseColor", value.overrideBaseColor, Tip("入れると、下の Base Color を読み込んだ色の代わりに使う"));
+	ui.ColorField("Base Color###baseColor", value.baseColor, Tip("物の色（Model Renderer の Color とテクスチャに掛ける）。A は不透明度"));
+	ui.Field("Override Emissive###overrideEmissive", value.overrideEmissive, Tip("入れると、下の Emissive・Emissive Intensity を読み込んだ自己発光の代わりに使う"));
+	ui.ColorField("Emissive###emissive", value.emissive, Tip("自己発光の色（Unlit 以外。ライトが無くても光る）"));
+	ui.Field("Emissive Intensity###emissiveIntensity", value.emissiveIntensity,
+	         AtLeast(0.0f).Tip("自己発光の強さ（Emissive の色に掛ける）。1 より大きくすると HDR の明るさになり、ブルーム（Threshold 1）で光る"));
+}
+
+// ===== 要素の見出し =====
+std::string MakeMaterialSlotOverrideTitle(const MaterialSlotOverride& value) {
+	return value.name.Empty() ? std::string("(名前なし)") : value.name.ToString();
+}
+
 namespace {
 //=============================================================================
 // Transform
@@ -74,6 +93,7 @@ void DescribeModelRenderer(ComponentUI& ui, ModelRendererComponent& value) {
 	ui.Field("intensity", value.intensity);
 	// --- マテリアル ---
 	ui.Field("overrideMaterial", value.overrideMaterial);
+	ui.ListField("slotOverrides", value.slotOverrides, &DescribeMaterialSlotOverride, &MakeMaterialSlotOverrideTitle); // 前のシーンには無いキーなので、読むときは空のまま
 	ui.ColorField("ambient", value.material.ambient);
 	ui.ColorField("baseColor", value.material.baseColor);
 	ui.ColorField("specular", value.material.specular);
