@@ -29,6 +29,7 @@ transform->worldMatrix = MakeIdentity4x4(); // ✗ 自分で書いても次の�
 > **`worldMatrix` はフレームの頭の最後（Script・SYSTEM の前）と、フレームの中盤（`UpdateTransforms`）で計算される。** シーンの `Update`・Script・SYSTEM で読むと、フレームの頭の時点の値（そのフレームの中で動かした分は入っていない）。位置を正確に使いたいときは `translation` から計算するか、`Draw` で読む。今すぐ正しい値が欲しいときは `EntityManager::CalcWorldMatrix(entity)`（親をたどって計算し直す）。
 
 - **ワールド座標で動かす**なら `EntityManager::TranslateWorld(entity, move)`（親の下なら、親から見た量に直して `translation` に足す）。物理の押し戻し・カメラの追いかけもこれを使う。
+- **骨に付けた子**（Bone Attach。[23章](23-Animation.md)）は、ワールド行列が「Transform × 骨の行列 × 親のワールド」になり、Transform は骨から見た値になる。ワールドの値を Transform に直すとき（`TranslateWorld`・`SetWorldRotation`・`SetParentKeepWorld`・ギズモ）は、骨の分も入れて直す。直すのに使う行列は `EntityManager::GetParentSpace(entity)`（付け先 × 親のワールド。ふつうの子なら親のワールド行列そのもの）
 - **子を名前で探す**なら `gameObject.FindChild("Body")`（自分の子だけを見る。孫は見ない。Unity の `transform.Find`）。シーン全体から探す `GameObject::Find` と違い、Prefab を何個置いても、それぞれの子が見つかる。
 
 ## 親を付け替える（見た目を変えずに）

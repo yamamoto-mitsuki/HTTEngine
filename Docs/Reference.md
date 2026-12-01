@@ -30,6 +30,7 @@
 | 時間で値を変えるカーブ（Curve）・時間に沿って動かす（Timeline） | [21 カーブと Timeline](Reference/21-CurveTimeline.md) |
 | **Script を書く（`SCRIPT`・Awake / Start / Update・`Fields`・GameObject）**・COMPONENT / SYSTEM との使い分け | [22 Script](Reference/22-Script.md) |
 | **アニメーションを流す（Animator・名前で選ぶ・`AnimationSystem::Play`）** | [23 アニメーション](Reference/23-Animation.md) |
+| **骨に付ける（Bone Attach。手に剣を持たせる・骨に当たりを付ける）** | [23 アニメーション](Reference/23-Animation.md) |
 | **キャラを歩かせる（Character Controller）**・坂・段・ジャンプ・地面にいるか | [24 Character Controller](Reference/24-CharacterController.md) |
 | **攻撃の当たり（Hitbox・Hurtbox）・HP とダメージ（Health）**・ジャスト判定・床の予告・**ボスの攻撃表の AI（Attack Table・攻撃部品）** | [25 攻撃の当たりとダメージ](Reference/25-HitDamage.md) |
 

@@ -17,6 +17,7 @@
 // --- Systems ---
 // Animation
 #include "HTTEngine/Systems/Animation/AnimationSystem.h"
+#include "HTTEngine/Systems/Animation/BoneAttachSystem.h"
 #include "HTTEngine/Systems/Animation/TimelineSystem.h"
 // Audio
 #include "HTTEngine/Systems/Audio/AudioSystem.h"
@@ -102,6 +103,7 @@ void EngineSystems::Initialize() {
 	DecalRenderSystem::Initialize();      // Decal Renderer
 	WindZoneSystem::Initialize();         // Wind Zone
 	AnimationSystem::Initialize();        // Animator
+	BoneAttachSystem::Initialize();       // Bone Attach（親のモデルの骨に付いて動く）
 	PrefabManager::Initialize();          // Prefab（Entity をまとめて取っておいたファイル）。中身は JSON だけなので、GPU の物とは関係ない
 	PhysicMaterialManager::Initialize();  // Physic Material（跳ね返り・摩擦のファイル）。Inspector で直せるように AssetInspector にも登録する
 	SpriteRenderSystem::Initialize();     // Sprite Renderer・Image
@@ -179,6 +181,7 @@ void EngineSystems::Release() {
 	UIStateSystem::Release();
 	UIScreen::Release();
 
+	BoneAttachSystem::Release(); // 骨の行列は AnimationSystem から読むので、先に止める
 	AnimationSystem::Release(); // AnimationManager::Release より前にする（AnimationPlayer が中身を見ているので）
 	PrefabManager::Release(); // 作りかけ（Component を付ける予約）も一緒に消える
 	PhysicMaterialManager::Release();
@@ -214,6 +217,7 @@ void EngineSystems::Update(bool isGameRunning, const std::shared_ptr<Camera>& ga
 	AnimationSystem::Update(isGameRunning, Time::GetDeltaTime());   // アニメーション。停止中もInspectorのPreview Timeのポーズを見せる。
 	UIStateSystem::Update(isGameRunning);                           // UI State（マウスで状態を決めて、状態の Timeline の再生を頼む。Script の後・Timeline の前）
 	TimelineSystem::Update(isGameRunning);                          // Timeline（Script とアニメーションの後。書いた値を、このフレームのワールド行列・描画に使う。時間は Component ごとに選ぶ）
+	BoneAttachSystem::Update();                                     // 骨に付ける（Bone Attach）。骨の名前を引き直す（骨の行列は、すぐ下の UpdateTransforms がこのフレームのポーズから読む）
 	EntityManager::UpdateTransforms();      // ワールド行列（親→子）
 	WindZoneSystem::Update(isGameRunning, Time::GetDeltaTime()); // 風（Wind Zone）の範囲を集め直して、再生中なら Rigidbody を押す（押した速さで、すぐ後の物理が動かす）。画面の風の線の値も書く
 

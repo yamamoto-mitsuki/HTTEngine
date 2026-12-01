@@ -57,4 +57,37 @@ if (InputManager::IsKeyTriggered(DIK_J)) {
 }
 ```
 
+## 骨に付ける（Bone Attach）
+
+**Add Component → Animation → Bone Attach**（`BoneAttachComponent`）。モデル（Model Renderer）を持つ Entity の**子**に付けると、親のモデルの骨（ノード）に付いて動く。手に持たせる剣・頭の上のマーク・武器の先の当たり（子に Collider）・頭に付けるカメラに使う（Unreal の Socket と同じ考え方）。
+
+| 項目 | 中身 |
+|---|---|
+| Enabled | オフなら付けない（ふつうの子として、Transform のとおりに置く） |
+| Bone | 付ける骨の**名前**（127 バイトまで）。Inspector では親のモデルのノードが木の形で並ぶ（骨には「(骨)」）。骨でないノード（Blender で骨の子に置いた空のオブジェクト）も選べる |
+| Use Bone Scale | 骨の大きさも掛けるか（既定オフ：位置と回転だけ。Mixamo のように骨に 0.01 倍が入っているモデルでも、付けた物の大きさが変わらない） |
+
+- **Transform の位置・回転・大きさは「骨から見た値」**（骨からのずれ）。0 なら骨の付け根にぴったり付く。ギズモで動かすと、骨から見た値として入る
+- アニメを進めた後にワールド行列を作るので、骨より遅れない。子・孫も骨と一緒に動く。停止中は Animator の Preview Time のポーズに付く
+- 骨が無い・すぐ上の親にモデルが無いときは、付けずにふつうの子として置く（Inspector に注意が出る）。祖先のモデルはたどらない
+- Script・SYSTEM が読むワールド行列は、ほかの物と同じく前のフレームのポーズ（[7章](07-Transform.md)の `worldMatrix` の注意）
+
+```cpp
+#include "HTTEngine/Components/Animation/BoneAttachComponent.h"
+
+// 右手から左手へ持ち替える（そのフレームの UpdateTransforms から効く）
+if (BoneAttachComponent* attach = EntityManager::Get<BoneAttachComponent>(sword)) {
+	attach->bone = "mixamorig:LeftHand";
+}
+```
+
+```cpp
+// ✗ だめな例
+void LateUpdate() override {
+	// ✗ 骨の位置を Script で毎フレーム写す：Script はアニメを進める前に回るので、1フレーム遅れて付いてくる
+	//   → 剣をモデルの子にして Bone Attach を付ける
+	EntityManager::Get<TransformComponent>(sword)->translation = handWorldPosition;
+}
+```
+
 - 時間に沿って値・イベントを動かすのは Timeline（[21章](21-CurveTimeline.md)。同じ Animation カテゴリの Timeline Component）。

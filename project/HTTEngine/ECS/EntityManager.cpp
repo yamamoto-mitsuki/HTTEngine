@@ -156,25 +156,31 @@ void EntityManager::SetParentKeepWorld(Handle<Entity> child, Handle<Entity> pare
 	}
 	// 付け替える前の見た目（ワールド行列）を覚えておく
 	const Matrix4x4 world = CalcWorldMatrix(child);
-	// 新しい親のワールド行列。大きさが0の親は逆行列が作れないので、値は直さずに付け替えるだけにする
-	const Matrix4x4 parentWorld = CalcWorldMatrix(parent); // parent が無効（root）なら単位行列
-	const Vector3 axisX = {parentWorld.m[0][0], parentWorld.m[0][1], parentWorld.m[0][2]};
-	const Vector3 axisY = {parentWorld.m[1][0], parentWorld.m[1][1], parentWorld.m[1][2]};
-	const Vector3 axisZ = {parentWorld.m[2][0], parentWorld.m[2][1], parentWorld.m[2][2]};
-	const bool canInvert = std::abs(Dot(Cross(axisX, axisY), axisZ)) > 1e-8f; // 3つの軸が作る箱の体積（行列式）が0でない
 
 	SetParent(child, parent);
 	const Entity* entity = Get(child);
 	if (!entity || entity->parent != parent) {
 		return; // 輪になるので断られた
 	}
+
+	// 新しい親の空間（付け先 × 新しい親のワールド行列）。付け先（骨など）は新しい親で決まるので、付け替えた後に計算する
+	// parent が無効（root）なら単位行列
+	Matrix4x4 parentSpace = CalcWorldMatrix(parent);
+	if (Matrix4x4 attach; FindAttach(child, attach)) {
+		parentSpace = attach * parentSpace;
+	}
+	// 大きさが0の空間は逆行列が作れないので、値は直さずに付け替えるだけにする
+	const Vector3 axisX = {parentSpace.m[0][0], parentSpace.m[0][1], parentSpace.m[0][2]};
+	const Vector3 axisY = {parentSpace.m[1][0], parentSpace.m[1][1], parentSpace.m[1][2]};
+	const Vector3 axisZ = {parentSpace.m[2][0], parentSpace.m[2][1], parentSpace.m[2][2]};
+	const bool canInvert = std::abs(Dot(Cross(axisX, axisY), axisZ)) > 1e-8f; // 3つの軸が作る箱の体積（行列式）が0でない
 	if (!canInvert) {
 		LogManager::Warning("大きさが0の親に付けたので、位置・向き・大きさはそのままにしました");
 		return;
 	}
 
-	// 自分のワールド = 自分のローカル × 親のワールド なので、ローカル = 自分のワールド × 親のワールドの逆
-	const Transform local = DecomposeAffineMatrix(world * Inverse(parentWorld));
+	// 自分のワールド = 自分のローカル × 親の空間 なので、ローカル = 自分のワールド × 親の空間の逆
+	const Transform local = DecomposeAffineMatrix(world * Inverse(parentSpace));
 	transform->translation = local.translation;
 	// DecomposeAffineMatrix の角度は X → Y → Z の順（ラジアン）で、Transform の Z → X → Y（度）と違うので、回転の行列にしてからクォータニオンにする
 	transform->rotation = MakeQuaternionFromMatrix(MakeAffineMatrix({1.0f, 1.0f, 1.0f}, local.rotation, {0.0f, 0.0f, 0.0f}));
@@ -184,7 +190,7 @@ void EntityManager::SetParentKeepWorld(Handle<Entity> child, Handle<Entity> pare
 }
 
 Matrix4x4 EntityManager::CalcWorldMatrix(Handle<Entity> handle) {
-	// 自分 → 親 → 親の親 … の順に掛けていく（UpdateTransforms と同じ「ローカル × 親のワールド」）
+	// 自分 → 親 → 親の親 … の順に掛けていく（UpdateTransforms と同じ「ローカル × 付け先 × 親のワールド」）
 	Matrix4x4 world = MakeIdentity4x4();
 	Handle<Entity> current = handle;
 	for (uint32_t i = 0; i < kMaxParentDepth; ++i) {
@@ -194,6 +200,10 @@ Matrix4x4 EntityManager::CalcWorldMatrix(Handle<Entity> handle) {
 			break; // rootの上まで来た（無効なHandle）
 		}
 		world = world * MakeAffineMatrix(transform->scale, transform->rotation, transform->translation);
+		// 付け先（親の骨など）があれば、親の前に掛ける
+		if (Matrix4x4 attach; FindAttach(current, attach)) {
+			world = world * attach;
+		}
 		current = entity->parent;
 	}
 	return world;
@@ -206,9 +216,10 @@ void EntityManager::TranslateWorld(Handle<Entity> handle, const Vector3& worldMo
 		return;
 	}
 	Vector3 move = worldMove;
-	if (const TransformComponent* parent = Get<TransformComponent>(entity->parent)) {
-		// 親の向き・大きさを外す（ワールドの向き × 親のワールド行列の逆 ＝ 親から見た向き。位置は足さないので TransformNormal）
-		const Vector3 local = TransformNormal(worldMove, Inverse(parent->worldMatrix));
+	if (Get<TransformComponent>(entity->parent) != nullptr) {
+		// 親の空間の向き・大きさを外す（ワールドの向き × 親の空間の逆 ＝ 親から見た向き。位置は足さないので TransformNormal）
+		// 骨に付いていれば、骨の向き・大きさも外れる
+		const Vector3 local = TransformNormal(worldMove, Inverse(GetParentSpace(handle)));
 		// 親の大きさが0だと逆行列が作れず、数でなくなる。そのときは、そのまま足す
 		if (std::isfinite(local.x) && std::isfinite(local.y) && std::isfinite(local.z)) {
 			move = local;
@@ -224,9 +235,10 @@ void EntityManager::SetWorldRotation(Handle<Entity> handle, const Quaternion& wo
 		return;
 	}
 	Quaternion local = worldRotation;
-	if (const TransformComponent* parent = Get<TransformComponent>(entity->parent)) {
-		// ワールドの向き ＝ 親のワールドの向き × 親から見た向き（右に掛けた方が先に回る）なので、左から親の逆（長さ1なら共役）を掛ける
-		const Quaternion fromParent = Conjugate(GetWorldRotation(*parent)) * worldRotation;
+	if (Get<TransformComponent>(entity->parent) != nullptr) {
+		// ワールドの向き ＝ 親の空間の向き × 親から見た向き（右に掛けた方が先に回る）なので、左から親の空間の逆（長さ1なら共役）を掛ける
+		// 骨に付いていれば、親の空間に骨の向きも入っている
+		const Quaternion fromParent = Conjugate(GetRotationOf(GetParentSpace(handle))) * worldRotation;
 		// 親の大きさが0だと親の向きが取り出せず、数でなくなる。そのときは、ワールドの向きをそのまま入れる
 		if (std::isfinite(fromParent.x) && std::isfinite(fromParent.y) && std::isfinite(fromParent.z) && std::isfinite(fromParent.w)) {
 			local = fromParent;
@@ -388,6 +400,10 @@ void EntityManager::UpdateTransforms() {
 		}
 		// 自分の分（大きさ → 回転 → 位置）
 		transform->worldMatrix = MakeAffineMatrix(transform->scale, transform->rotation, transform->translation);
+		// 付け先（親の骨など）があれば、親の前に掛ける（自分の Transform は、付け先から見た値になる）
+		if (Matrix4x4 attach; FindAttach(handle, attach)) {
+			transform->worldMatrix = transform->worldMatrix * attach;
+		}
 		// 親がいれば、親のワールド行列を掛ける（親は先に確定している）
 		const TransformComponent* parentTransform = Get<TransformComponent>(entity->parent);
 		if (parentTransform != nullptr) {
@@ -403,6 +419,31 @@ void EntityManager::UpdateTransforms() {
 void EntityManager::AddTransformAdjuster(TransformAdjuster adjuster) {
 	EnsureInitialized();
 	instance_->transformAdjusters_.push_back(adjuster);
+}
+
+void EntityManager::AddAttachProvider(AttachProvider provider) {
+	EnsureInitialized();
+	instance_->attachProviders_.push_back(provider);
+}
+
+bool EntityManager::FindAttach(Handle<Entity> handle, Matrix4x4& attach) {
+	for (const AttachProvider provider : instance_->attachProviders_) {
+		if (provider(handle, attach)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+Matrix4x4 EntityManager::GetParentSpace(Handle<Entity> handle) {
+	const Entity* entity = Get(handle);
+	const TransformComponent* parent = (entity != nullptr) ? Get<TransformComponent>(entity->parent) : nullptr;
+	Matrix4x4 space = (parent != nullptr) ? parent->worldMatrix : MakeIdentity4x4();
+	// 付け先（親の骨など）があれば、親のワールドの前に掛ける（UpdateTransforms と同じ）
+	if (Matrix4x4 attach; FindAttach(handle, attach)) {
+		space = attach * space;
+	}
+	return space;
 }
 
 uint32_t EntityManager::CalcDepth(Handle<Entity> handle) {

@@ -351,6 +351,24 @@ public:
 	/// <para>Animatorは自分のファイル、攻撃表はその表を使う敵のAnimatorのファイルを渡す。Scriptの値などを描く側が決める</para>
 	uint32_t GetClipSource() const { return clipSource_; }
 
+	// ===== モデルのノード（骨）の名前（持つのも保存も名前）=====
+	// Inspector では、NodeSourceScope で決めたモデルのノードの名前から選ぶ（決めていなければ、名前を打つ欄）
+	// 候補に無い名前も消さずに持つ（Inspector では赤で出す。モデルを作ったソフトで名前を戻せば、そのまま直る）
+	// 保存・読み込みの係は、文字の項目と同じに扱う（候補は使わない）
+	virtual void NodeField(const char* label, std::string& node, FieldStyle style = {}) { Field(label, node, style); }
+	// 決まった長さまでの文字で持つ版（データの Component）
+	template<size_t N>
+	void NodeField(const char* label, FixedString<N>& node, FieldStyle style = {}) {
+		std::string text = node.ToString();
+		NodeField(label, text, style);
+		// 変わったときだけ書き戻す
+		if (node != text) {
+			node = text;
+		}
+	}
+	// NodeField の候補を出すモデル（ModelManager の番号。0 なら決まっていない）
+	uint32_t GetNodeSource() const { return nodeSource_; }
+
 	// ===== Settings の名前の一覧から選ぶ（レイヤー・攻撃の種類。NameList）=====
 	// 保存は番号（名前を付け直しても、選んだ物は変わらない）。名前の選択肢を出すのは Inspector だけで、保存・読み込みの係は int の項目と同じに扱う
 	// 1つ選ぶ（index は 0〜31）
@@ -378,7 +396,9 @@ protected:
 
 private:
 	friend class ClipSourceScope;
+	friend class NodeSourceScope;
 	uint32_t clipSource_ = 0; // ClipField の候補を出すアニメーションのファイル（ClipSourceScope だけが変える）
+	uint32_t nodeSource_ = 0; // NodeField の候補を出すモデル（NodeSourceScope だけが変える）
 };
 
 /// <summary>
@@ -393,6 +413,23 @@ public:
 	// 写すと、2回戻してしまうので禁止
 	ClipSourceScope(const ClipSourceScope&) = delete;
 	ClipSourceScope& operator=(const ClipSourceScope&) = delete;
+
+private:
+	ComponentUI& ui_;   // 候補を変えた UI
+	uint32_t previous_; // 入る前の候補（入れ子にしても戻せるように）
+};
+
+/// <summary>
+/// この中で描く NodeField の候補を、そのモデルのノードの名前にする（抜けると前の値に戻る）
+/// <para>Bone Attach は親のモデルを渡す。何を描いているかを知っているのは描く側なので、候補は NodeField の呼び手ではなく、ここで決める</para>
+/// </summary>
+class NodeSourceScope {
+public:
+	NodeSourceScope(ComponentUI& ui, uint32_t modelHandle) : ui_(ui), previous_(ui.nodeSource_) { ui.nodeSource_ = modelHandle; }
+	~NodeSourceScope() { ui_.nodeSource_ = previous_; }
+	// 写すと、2回戻してしまうので禁止
+	NodeSourceScope(const NodeSourceScope&) = delete;
+	NodeSourceScope& operator=(const NodeSourceScope&) = delete;
 
 private:
 	ComponentUI& ui_;   // 候補を変えた UI

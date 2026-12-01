@@ -369,8 +369,19 @@ std::string MakeMaskPreview(uint32_t bits, const NameList& names) {
 	return text;
 }
 
-// ===== クリップの名前の欄 =====
-constexpr ImU32 kMissingClipColor = IM_COL32(255, 96, 96, 255); // ファイルに無い名前の色（攻撃表の知らない部品と同じ赤）
+// ===== 名前の欄（アニメのクリップ・モデルのノード）=====
+constexpr ImU32 kMissingNameColor = IM_COL32(255, 96, 96, 255); // ファイルに無い名前の色（攻撃表の知らない部品と同じ赤）
+constexpr size_t kNodeIndentWidth = 2;                          // ノードの一覧で、親を1つたどるごとに下げる字数（木の形に見せる）
+
+// モデルのノードの深さ（根から何回たどるか）
+size_t CalcNodeDepth(const ModelManager::ModelAsset& asset, uint32_t index) {
+	size_t depth = 0;
+	// 回数の上限はノードの数（壊れたファイルで親が輪になっていても止まるように）
+	for (uint32_t parent = asset.nodes[index].parent; parent != ModelManager::kInvalidNode && depth < asset.nodes.size(); parent = asset.nodes[parent].parent) {
+		++depth;
+	}
+	return depth;
+}
 
 // ===== 一覧 =====
 constexpr const char* kListDragType = "HTTENGINE_LIST_ITEM"; // 一覧の要素を運ぶドラッグの種類（ImGui の決まりで 32 文字まで）
@@ -668,7 +679,7 @@ public:
 		const bool isMissing = !clip.empty() && !AnimationManager::FindAnimationIndex(source, clip).has_value();
 		const std::string preview = clip.empty() ? "(none)" : (isMissing ? std::format("(無い) {}", clip) : clip);
 		if (isMissing) {
-			ImGui::PushStyleColor(ImGuiCol_Text, kMissingClipColor);
+			ImGui::PushStyleColor(ImGuiCol_Text, kMissingNameColor);
 		}
 		const bool isOpen = ImGui::BeginCombo(label, preview.c_str());
 		if (isMissing) {
@@ -677,7 +688,7 @@ public:
 		if (isOpen) {
 			// --- 一覧（一番上に、今の無い名前。選び直すまで、そのまま持つ）---
 			if (isMissing) {
-				ImGui::TextColored(ImColor(kMissingClipColor), "(無い) %s", clip.c_str());
+				ImGui::TextColored(ImColor(kMissingNameColor), "(無い) %s", clip.c_str());
 				ImGui::Separator();
 			}
 			if (ImGui::Selectable("(none)", clip.empty())) {
@@ -701,6 +712,58 @@ public:
 		if (isMissing) {
 			ImGui::SetItemTooltip("「%s」という名前のアニメーションが %s にありません（流さずに、モデルに入っている形で描きます）。名前を戻すか、選び直してください", clip.c_str(),
 			                      AnimationManager::GetPath(source).c_str());
+		} else {
+			DrawTooltip(style);
+		}
+	}
+
+	// モデルのノード（骨）の名前。NodeSourceScope で決めたモデルのノードから選ぶ
+	// モデルが決まっていない（親にモデルが無いなど）なら、名前を打つ欄にする
+	void NodeField(const char* label, std::string& node, FieldStyle style) override {
+		// GetModelAsset は見つからないとログに警告を出すので、未選択（0）なら呼ばない
+		const uint32_t source = GetNodeSource();
+		const ModelManager::ModelAsset* asset = (source != 0) ? ModelManager::GetModelAsset(source) : nullptr;
+		if (asset == nullptr || asset->nodes.empty()) {
+			Field(label, node, style);
+			return;
+		}
+		// --- 欄（モデルに無い名前は、消さずに赤で出す）---
+		const bool isMissing = !node.empty() && ModelManager::FindNodeIndex(*asset, node) == ModelManager::kInvalidNode;
+		const std::string preview = node.empty() ? "(none)" : (isMissing ? std::format("(無い) {}", node) : node);
+		if (isMissing) {
+			ImGui::PushStyleColor(ImGuiCol_Text, kMissingNameColor);
+		}
+		const bool isOpen = ImGui::BeginCombo(label, preview.c_str(), ImGuiComboFlags_HeightLarge); // 骨は数が多いので、一覧を高くする
+		if (isMissing) {
+			ImGui::PopStyleColor(); // 赤は欄の文字だけ（一覧の中は、いつもの色）
+		}
+		if (isOpen) {
+			// --- 一覧（一番上に、今の無い名前。選び直すまで、そのまま持つ）---
+			if (isMissing) {
+				ImGui::TextColored(ImColor(kMissingNameColor), "(無い) %s", node.c_str());
+				ImGui::Separator();
+			}
+			if (ImGui::Selectable("(none)", node.empty())) {
+				node.clear();
+			}
+			// ノードはファイルの木の順（親のすぐ後に子）に並んでいるので、深さの分だけ下げると木の形に見える
+			for (uint32_t index = 0; index < asset->nodes.size(); ++index) {
+				const ModelManager::Node& candidate = asset->nodes[index];
+				const std::string text = std::string(CalcNodeDepth(*asset, index) * kNodeIndentWidth, ' ') + candidate.name + (candidate.isJoint ? "  (骨)" : "");
+				const bool isSelected = (candidate.name == node);
+				ImGui::PushID(static_cast<int>(index)); // 同じ名前のノードが2つあっても、別の行として押せるように
+				if (ImGui::Selectable(text.c_str(), isSelected)) {
+					node = candidate.name;
+				}
+				if (isSelected) {
+					ImGui::SetItemDefaultFocus(); // 開いたときに今の選択へスクロールする
+				}
+				ImGui::PopID();
+			}
+			ImGui::EndCombo();
+		}
+		if (isMissing) {
+			ImGui::SetItemTooltip("「%s」という名前のノードがモデルにありません（付けずに、ふつうの子として置きます）。名前を戻すか、選び直してください", node.c_str());
 		} else {
 			DrawTooltip(style);
 		}

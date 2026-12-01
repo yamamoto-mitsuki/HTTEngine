@@ -69,12 +69,13 @@ public:
 	// 親を付け替える。見た目の位置・向き・大きさは変えない（新しい親から見た値に直す。Hierarchy のドラッグ＆ドロップはこちら）
 	static void SetParentKeepWorld(Handle<Entity> child, Handle<Entity> parent);
 	// 親まで掛けたワールド行列を、今の translation / rotation / scale から計算する（UpdateTransforms を待たずに正しい値が欲しいとき）
+	// 付け先（骨など）も UpdateTransforms と同じに掛ける
 	static Matrix4x4 CalcWorldMatrix(Handle<Entity> handle);
-	// ワールド座標で worldMove だけ動かす（translation は親から見た位置なので、親の下なら、親から見た量に直して足す）
-	// 親のワールド行列は UpdateTransforms の結果を使う。物理の押し戻し・カメラの追いかけが使う
+	// ワールド座標で worldMove だけ動かす（translation は親から見た位置なので、親の下なら、親の空間から見た量に直して足す）
+	// 親の空間は GetParentSpace（UpdateTransforms の結果）。物理の押し戻し・カメラの追いかけが使う
 	static void TranslateWorld(Handle<Entity> handle, const Vector3& worldMove);
-	// ワールドの向きを worldRotation にする（rotation は親から見た向きなので、親の下なら、親の向きを外して入れる）
-	// 親の向きは UpdateTransforms の結果を使う。カメラの回り込み（Camera Orbit）が使う
+	// ワールドの向きを worldRotation にする（rotation は親から見た向きなので、親の下なら、親の空間の向きを外して入れる）
+	// 親の空間は GetParentSpace（UpdateTransforms の結果）。カメラの回り込み（Camera Orbit）が使う
 	static void SetWorldRotation(Handle<Entity> handle, const Quaternion& worldRotation);
 	// 親をたどって、handleがancestorの子孫かを調べる（handle自身は含まない）
 	static bool IsDescendantOf(Handle<Entity> handle, Handle<Entity> ancestor);
@@ -184,6 +185,17 @@ public:
 	using TransformAdjuster = void (*)(Handle<Entity> handle, TransformComponent& transform, const TransformComponent* parent);
 	static void AddTransformAdjuster(TransformAdjuster adjuster);
 
+	// ===== 付け先（親の中の、子を付ける所）=====
+	// 子のワールド行列を「ローカル × 付け先 × 親のワールド」にする行列を返してもらう関数を登録する
+	// 親の中の決まった所に付ける System（Bone Attach：親のモデルの骨）が使う。付け先の無い Entity には false を返す（「ローカル × 親のワールド」のまま）
+	// UpdateTransforms・CalcWorldMatrix・GetParentSpace が Entity ごとに呼ぶ。登録した順に聞いて、最初に true を返した物を使う
+	using AttachProvider = bool (*)(Handle<Entity> handle, Matrix4x4& attach);
+	static void AddAttachProvider(AttachProvider provider);
+	// 子の Transform が置かれる空間（付け先 × 親のワールド行列。親が居なければ単位行列）
+	// ワールドの値を Transform（親から見た値）に直すときに、親のワールド行列の代わりに使う（ギズモ・TranslateWorld・SetWorldRotation）
+	// 親のワールド行列は UpdateTransforms の結果を使う
+	static Matrix4x4 GetParentSpace(Handle<Entity> handle);
+
 
 private:
 	static constexpr uint32_t kMaxParentDepth = 64; // 親をたどる回数の上限（万一輪になっても止まるように）
@@ -216,6 +228,8 @@ private:
 	void CollectDescendants(Handle<Entity> handle, std::vector<Handle<Entity>>& out);
 	// 親を何回たどるとrootに着くか
 	uint32_t CalcDepth(Handle<Entity> handle);
+	// 付け先を、登録した関数に順に聞く（どれも false なら false）
+	static bool FindAttach(Handle<Entity> handle, Matrix4x4& attach);
 
 	SlotMap<Entity> entities_;
 	std::unordered_map<std::type_index, std::unique_ptr<IComponentStorage>> components_; // 型 → その型の置き場所
@@ -224,6 +238,7 @@ private:
 	std::vector<Handle<Entity>> pendingDestroy_;    // 破棄予約
 	std::vector<DestroyListener> destroyListeners_; // 消える直前に呼ぶ関数（AddDestroyListener）
 	std::vector<TransformAdjuster> transformAdjusters_; // ワールド行列を作った直後に呼ぶ関数（AddTransformAdjuster）
+	std::vector<AttachProvider> attachProviders_;       // 付け先を返す関数（AddAttachProvider）
 	// 毎フレーム使う作業用の配列（確保し直さないようにメンバで持つ）
 	std::vector<std::pair<uint32_t, Handle<Entity>>> updateOrder_; // (深さ, Handle)
 	std::vector<Handle<Entity>> destroyWork_;

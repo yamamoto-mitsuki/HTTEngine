@@ -780,6 +780,9 @@
     <ClCompile Include="HTTEngine\Systems\Animation\AnimationSystem.cpp">
       <Filter>HTTEngine\Systems\Animation</Filter>
     </ClCompile>
+    <ClCompile Include="HTTEngine\Systems\Animation\BoneAttachSystem.cpp">
+      <Filter>HTTEngine\Systems\Animation</Filter>
+    </ClCompile>
     <ClCompile Include="HTTEngine\Systems\Animation\TimelineSystem.cpp">
       <Filter>HTTEngine\Systems\Animation</Filter>
     </ClCompile>
@@ -1010,6 +1013,9 @@
       <Filter>HTTEngine\Combat</Filter>
     </ClInclude>
     <ClInclude Include="HTTEngine\Components\Animation\AnimatorComponent.h">
+      <Filter>HTTEngine\Components\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="HTTEngine\Components\Animation\BoneAttachComponent.h">
       <Filter>HTTEngine\Components\Animation</Filter>
     </ClInclude>
     <ClInclude Include="HTTEngine\Components\Animation\TimelineComponent.h">
@@ -1715,6 +1721,9 @@
       <Filter>HTTEngine\String</Filter>
     </ClInclude>
     <ClInclude Include="HTTEngine\Systems\Animation\AnimationSystem.h">
+      <Filter>HTTEngine\Systems\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="HTTEngine\Systems\Animation\BoneAttachSystem.h">
       <Filter>HTTEngine\Systems\Animation</Filter>
     </ClInclude>
     <ClInclude Include="HTTEngine\Systems\Animation\TimelineSystem.h">

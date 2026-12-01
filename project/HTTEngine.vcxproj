@@ -182,6 +182,7 @@
     <ClCompile Include="HTTEngine\Scene\Prefab\PrefabRecords.cpp" />
     <ClCompile Include="HTTEngine\Scene\SceneTransition.cpp" />
     <ClCompile Include="HTTEngine\Systems\Animation\AnimationSystem.cpp" />
+    <ClCompile Include="HTTEngine\Systems\Animation\BoneAttachSystem.cpp" />
     <ClCompile Include="HTTEngine\Systems\Animation\TimelineSystem.cpp" />
     <ClCompile Include="HTTEngine\Systems\Camera\CameraFollow.cpp" />
     <ClCompile Include="HTTEngine\Systems\Camera\CameraLookAt.cpp" />
@@ -358,6 +359,7 @@
     <ClInclude Include="HTTEngine\Components\Rendering3D\DecalRendererComponent.h" />
     <ClInclude Include="HTTEngine\Components\UI\AlphaGroupComponent.h" />
     <ClInclude Include="HTTEngine\Components\Animation\AnimatorComponent.h" />
+    <ClInclude Include="HTTEngine\Components\Animation\BoneAttachComponent.h" />
     <ClInclude Include="HTTEngine\Components\Rendering3D\ArrowStripComponent.h" />
     <ClInclude Include="HTTEngine\Components\Camera\CameraFollowComponent.h" />
     <ClInclude Include="HTTEngine\Components\Rendering3D\DepthOfFieldComponent.h" />
@@ -465,6 +467,7 @@
     <ClInclude Include="HTTEngine\String\FileNameRule.h" />
     <ClInclude Include="HTTEngine\String\FixedString.h" />
     <ClInclude Include="HTTEngine\Systems\Animation\AnimationSystem.h" />
+    <ClInclude Include="HTTEngine\Systems\Animation\BoneAttachSystem.h" />
     <ClInclude Include="HTTEngine\Systems\Animation\TimelineSystem.h" />
     <ClInclude Include="HTTEngine\Systems\Camera\CameraFollow.h" />
     <ClInclude Include="HTTEngine\Systems\Camera\CameraLookAt.h" />

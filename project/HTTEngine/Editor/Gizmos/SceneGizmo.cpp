@@ -63,13 +63,6 @@ bool IsFinite(const Matrix4x4& m) {
 	return true;
 }
 
-// ===== 親のワールド行列（親がいなければ単位行列）=====
-Matrix4x4 ParentWorldOf(Handle<Entity> handle) {
-	const Entity* entity = EntityManager::Get(handle);
-	const TransformComponent* parent = entity ? EntityManager::Get<TransformComponent>(entity->parent) : nullptr;
-	return parent ? parent->worldMatrix : MakeIdentity4x4();
-}
-
 //=============================================================================
 // ドラッグの終わり（履歴に積む）
 //=============================================================================
@@ -143,7 +136,8 @@ bool Manipulate(Handle<Entity> selected, const Camera& camera) {
 	}
 
 	// --- 今のワールド行列（Inspector で変えたばかりでも合うように、Transform の値から作り直す）---
-	const Matrix4x4 parentWorld = ParentWorldOf(selected);
+	// 親の空間（骨に付いていれば骨の分も入る。親がいなければ単位行列）
+	const Matrix4x4 parentWorld = EntityManager::GetParentSpace(selected);
 	Matrix4x4 world = MakeAffineMatrix(transform->scale, transform->rotation, transform->translation) * parentWorld;
 
 	// --- ImGuizmo に渡す設定 ---
