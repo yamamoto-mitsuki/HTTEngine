@@ -82,8 +82,10 @@ private:
 	static bool IsDrawnInPass(const MeshRequest& req, MeshPass pass);
 	// そのパスのPSOKey（深度だけのパスは、ブレンド・ステンシルを使わない形に揃える）
 	static PSOKey MakeMeshPSOKey(const MeshRequest& req, MeshPass pass);
-	// 不透明な物を、状態の切り替えが少ない順（sortKey）に並べる
+	// 不透明な物を、状態の切り替えが少ない順（sortKey）に並べる。同じ状態の中は、同じ形・同じ見た目の物が隣に来るように（batchKey）
 	static void SortOpaqueMeshes();
+	// 2つを1回の描画にまとめられるか（インスタンシング）。GPU に置いた同じ形を、同じ描き方・同じマテリアル・同じ環境光で描く物どうし
+	static bool CanDrawInstanced(const MeshRequest& a, const MeshRequest& b);
 
 	// 今描いているビュー（windowTitle のウィンドウ・SetLayerVisible などで決めた見せ方）で描く物か。Flush の全部が使う
 	static bool IsDrawnInView(const DrawTarget& target, const std::wstring& windowTitle);
@@ -95,6 +97,7 @@ private:
 	std::vector<MeshRequest> transparentMeshRequests_;
 	std::vector<MeshRequest> opaqueMeshRequests_;
 	bool isOpaqueSorted_ = false; // opaqueMeshRequests_ を並べ終えたか
+	std::vector<ObjectTransformData> instanceTransforms_; // 1回の描画にまとめる物の行列（FlushMeshList が毎回中身を入れ替えて使い回す）
 	std::vector<Request2d> requests2d_;
 	std::vector<ParticleRequest> particleRequests_;
 	std::vector<LineRequest> lineRequests_;

@@ -1,5 +1,6 @@
 #include "HTTEngine/Graphics/Renderer/RenderQueue.h"
 
+#include <cstring>
 #include <optional>
 #include <algorithm>
 
@@ -12,6 +13,33 @@
 
 // 静的メンバ変数
 std::unique_ptr<RenderQueue> RenderQueue::instance_ = nullptr;
+
+namespace {
+// ===== バイトの並びを 64 ビットの数にする（FNV-1a。同じ並びなら同じ数。違う並びが同じ数になることはまれにあるので、まとめる前に中身も比べる）=====
+constexpr uint64_t kFnvOffsetBasis = 14695981039346656037ull;
+constexpr uint64_t kFnvPrime = 1099511628211ull;
+template<class T> uint64_t HashBytes(uint64_t hash, const T& value) {
+	const auto* bytes = reinterpret_cast<const unsigned char*>(&value);
+	for (size_t i = 0; i < sizeof(T); ++i) {
+		hash = (hash ^ bytes[i]) * kFnvPrime;
+	}
+	return hash;
+}
+
+// ===== まとめる鍵：GPU に置いた形の場所とマテリアル（環境光も）。動的な形は毎回頂点が違うので、まとめない（0）=====
+uint64_t MakeBatchKey(const MeshRequest& req) {
+	if (!req.isStatic) {
+		return 0;
+	}
+	uint64_t hash = kFnvOffsetBasis;
+	hash = HashBytes(hash, req.vbv.BufferLocation);
+	hash = HashBytes(hash, req.ibv.BufferLocation);
+	hash = HashBytes(hash, req.indexCount);
+	hash = HashBytes(hash, req.iblParamsAddress);
+	hash = HashBytes(hash, req.materialData);
+	return hash;
+}
+} // namespace
 
 
 //=============================================================================
@@ -75,6 +103,8 @@ void RenderQueue::Request(MeshRequest&& req) {
 	// PSOKey → SortKey
 	PSOKey psoKey = PSOManager::GetPSOKey(req.category, req.shadingType, req.blendMode, req.rasterizerType, req.depthMode, req.stencilMode);
 	req.sortKey = PSOManager::GetSortKey(psoKey);
+	// 同じ形・同じ見た目の物を隣に並べる鍵（不透明な物は sortKey の次にこれで並べ、隣どうしを1回の描画にまとめる）
+	req.batchKey = MakeBatchKey(req);
 	// リクエストに積む
 	if (req.depthMode == DepthMode::TestNoWrite) {
 		instance_->transparentMeshRequests_.push_back(std::move(req)); // 半透明
@@ -134,14 +164,16 @@ void RenderQueue::FlushMeshList(const std::vector<MeshRequest>& meshes, const st
 	uint32_t scopeIndex = UINT32_MAX;
 	uint32_t currentShaderProg = static_cast<uint32_t>(UINT32_MAX);
 
-	// リクエスト分ループ
-	for (const MeshRequest& req : meshes) {
-		// このビューで描かない物は飛ばす（別のウィンドウ・切ってある層・目で隠した物）
-		if (!IsDrawnInView(req, windowTitle)) {
-			continue;
-		}
-		// このパスで描かないものは飛ばす
-		if (!IsDrawnInPass(req, pass)) {
+	// このビュー・このパスで描く物か（別のウィンドウ・切ってある層・目で隠した物・このパスで描かない物は飛ばす）
+	const auto isDrawn = [&windowTitle, pass](const MeshRequest& req) { return IsDrawnInView(req, windowTitle) && IsDrawnInPass(req, pass); };
+	// まとめて描く物の行列（毎回作り直さないように、RenderQueue が持つ入れ物を使い回す）
+	std::vector<ObjectTransformData>& transforms = instance_->instanceTransforms_;
+
+	// リクエスト分ループ（next：まとめた物の次の番号）
+	for (size_t index = 0; index < meshes.size();) {
+		const MeshRequest& req = meshes[index];
+		if (!isDrawn(req)) {
+			++index;
 			continue;
 		}
 		// --- シェーダー(RootSignature)が変わったとき ---
@@ -188,7 +220,24 @@ void RenderQueue::FlushMeshList(const std::vector<MeshRequest>& meshes, const st
 			scopeIndex = GPUProfiler::Begin(cmdList, (std::string(name) + "/" + PSOManager::GetStateName(psoKey)).c_str());
 			currentKey = psoKey;
 		}
-		RenderContext::DrawMesh(req);
+		// --- 続く物のうち、同じ形・同じ見た目の物を1回の描画にまとめる（インスタンシング）---
+		// 並びは変えないので、半透明の奥から手前の順もそのまま（1回の描画の中も、インスタンスの番号の順に描かれる）
+		// 間にある「このビュー・パスで描かない物」は飛ばしてよい（描かないので順番に関わらない）
+		transforms.clear();
+		transforms.push_back(req.objectTransformData);
+		size_t next = index + 1;
+		while (next < meshes.size()) {
+			const MeshRequest& other = meshes[next];
+			if (isDrawn(other)) {
+				if (!CanDrawInstanced(req, other)) {
+					break;
+				}
+				transforms.push_back(other.objectTransformData);
+			}
+			++next;
+		}
+		RenderContext::DrawMesh(req, transforms);
+		index = next;
 	}
 	if (scopeIndex != UINT32_MAX) {
 		GPUProfiler::End(cmdList, scopeIndex);
@@ -211,6 +260,25 @@ bool RenderQueue::IsDrawnInPass(const MeshRequest& req, MeshPass pass) {
 		return req.depthMode == DepthMode::TestWrite && req.materialData.outlineWidth > 0.0f;
 	}
 	return false;
+}
+
+// ===== 2つを1回の描画にまとめられるか =====
+// GPU に置いた同じ形を、同じ描き方（PSO）・同じマテリアル・同じ環境光で描く物どうしだけ（違うのは物ごとの行列だけ）
+bool RenderQueue::CanDrawInstanced(const MeshRequest& a, const MeshRequest& b) {
+	// --- 形：GPU に置いた同じバッファ（動的な形は頂点が別々なので、まとめない）---
+	if (!a.isStatic || !b.isStatic || a.batchKey != b.batchKey) {
+		return false;
+	}
+	if (a.vbv.BufferLocation != b.vbv.BufferLocation || a.ibv.BufferLocation != b.ibv.BufferLocation || a.indexCount != b.indexCount) {
+		return false;
+	}
+	// --- 描き方（PSO の材料。どのパスの PSO もここから決まる。描くかどうか（層・影を落とすか）は、呼ぶ側が先に1つずつ見ている）---
+	if (a.category != b.category || a.shadingType != b.shadingType || a.blendMode != b.blendMode || a.rasterizerType != b.rasterizerType || a.depthMode != b.depthMode ||
+	    a.stencilMode != b.stencilMode) {
+		return false;
+	}
+	// --- マテリアルと環境光（鍵が同じでも、まれに中身が違うことがあるので、バイトで比べる）---
+	return a.iblParamsAddress == b.iblParamsAddress && std::memcmp(&a.materialData, &b.materialData, sizeof(Material3dData)) == 0;
 }
 
 // ===== そのパスのPSOKey =====
@@ -236,8 +304,13 @@ void RenderQueue::SortOpaqueMeshes() {
 		return;
 	}
 	auto& meshes = instance_->opaqueMeshRequests_;
-	// 状態切り替えを減らす = 状態キーでソート
-	std::sort(meshes.begin(), meshes.end(), [](const MeshRequest& a, const MeshRequest& b) { return a.sortKey < b.sortKey; });
+	// 状態切り替えを減らす = 状態キーでソート。同じ状態の中は、同じ形・同じ見た目の物が隣に来るように batchKey で並べる（隣どうしを1回の描画にまとめる）
+	std::sort(meshes.begin(), meshes.end(), [](const MeshRequest& a, const MeshRequest& b) {
+		if (a.sortKey != b.sortKey) {
+			return a.sortKey < b.sortKey;
+		}
+		return a.batchKey < b.batchKey;
+	});
 	instance_->isOpaqueSorted_ = true;
 }
 

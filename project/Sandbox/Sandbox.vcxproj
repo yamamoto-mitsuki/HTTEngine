@@ -35,12 +35,14 @@
     <ClCompile Include="Source\Scripts\Input\KeyConfigTest.cpp" />
     <ClCompile Include="Source\Scripts\Input\VibrationTest.cpp" />
     <ClCompile Include="Source\Scripts\Effects\ShockwaveLoopTest.cpp" />
+    <ClCompile Include="Source\Scripts\Rendering\PrimitiveInstancingTest.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Scripts\Player\PlayerController.h" />
     <ClInclude Include="Source\Scripts\Input\KeyConfigTest.h" />
     <ClInclude Include="Source\Scripts\Input\VibrationTest.h" />
     <ClInclude Include="Source\Scripts\Effects\ShockwaveLoopTest.h" />
+    <ClInclude Include="Source\Scripts\Rendering\PrimitiveInstancingTest.h" />
   </ItemGroup>
 
   <!-- ===== プロジェクトの情報 ===== -->

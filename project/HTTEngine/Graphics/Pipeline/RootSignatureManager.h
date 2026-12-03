@@ -15,7 +15,7 @@
 
 // レジスタに送るリソースの役割
 enum class RootBind {
-	ObjectTransform,      // ObjectTransformData (VS)
+	ObjectTransform,      // ObjectTransformData の配列（VS。StructuredBuffer。インスタンシングで、まとめて描く物の分だけ並ぶ）
 	Material,             // Material3dData / Material2dData / MaterialLineData (PS)
 	DirectionalLight,     // DirectionalLightData (PS)
 	PointLights,          // PointLight（PS）

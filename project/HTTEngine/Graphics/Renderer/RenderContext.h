@@ -1,4 +1,5 @@
 #pragma once
+#include <span>
 #include <memory>
 #include <cstdint>
 
@@ -36,9 +37,11 @@ public:
 	static void Release();
 
 	/// <summary>
-	/// 3Dメッシュを1つ描画する（動的=Primitive / 静的=Model の両対応）
+	/// 3Dメッシュを描画する（動的=頂点を毎フレーム渡す形 / 静的=GPU に置いた形（Model・Primitive）の両対応）
+	/// <para>形・マテリアル・描き方は req の物を使い、transforms の数だけ1回の描画で描く（インスタンシング。VS が SV_InstanceID 番目の行列を読む）</para>
 	/// </summary>
-	static void DrawMesh(const MeshRequest& req);
+	/// <param name="transforms">物ごとの行列（1つ以上。1つだけなら、ふつうの1回の描画と同じ）</param>
+	static void DrawMesh(const MeshRequest& req, std::span<const ObjectTransformData> transforms);
 
 	/// <summary>
 	/// デカールを1つ描画する（1辺 1 の箱を描き、PS が深度から塗る所を決める）

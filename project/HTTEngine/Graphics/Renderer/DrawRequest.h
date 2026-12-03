@@ -24,19 +24,20 @@ struct MeshRequest : DrawTarget {
 	StencilMode stencilMode = StencilMode::None;               // ステンシル（RenderQueue::Request が receivesDecals から決める）
 	float cameraDistanceSq = 0.0f;                             // カメラとの距離
 	uint64_t sortKey;                                          // ソートキー
-	
+	uint64_t batchKey = 0;                                     // 同じ形・同じ見た目の物を隣に並べる鍵（RenderQueue::Request が形とマテリアルから作る。隣どうしをインスタンシングでまとめる）
+
 	// --- ジオメトリ ---
-	// 動的（Primitive系）: vertices, indicesを使用。DrawMeshがリングバッファに書く
+	// 動的（Triangle・Quad など、頂点を毎フレーム渡す形）: vertices, indicesを使用。DrawMeshがこのフレーム用のバッファに書く
 	std::vector<Vertex3dData> vertices; // ピクセルを結ぶ頂点
 	std::vector<uint32_t> indices;      // 頂点インデックスの格納場所
-	// 静的（Model）: GPU常駐バッファの場所、個数だけ運ぶ。DrawMeshはバインドのみ
+	// 静的（Model・Primitive の球・箱・円柱・筒・カプセル）: GPU常駐バッファの場所、個数だけ運ぶ。DrawMeshはバインドのみ
 	D3D12_VERTEX_BUFFER_VIEW vbv{};     // VertexBufferView
 	D3D12_INDEX_BUFFER_VIEW ibv{};      // IndexBufferView
 	uint32_t indexCount = 0;            // DrawIndexedInstancedに渡す個数（静的用。動的はindices.size()）
 	bool isStatic = false;              // DrawMeshの経路分岐スイッチ
 	
 	// --- ShaderとのBind情報として使う構造体 ---
-	ObjectTransformData objectTransformData;
+	ObjectTransformData objectTransformData; // 物ごとの行列（まとめて描くときは、まとめた物の分を並べて gObjectTransforms に入れる）
 	Material3dData materialData;
 	CameraData cameraData;
 	D3D12_GPU_VIRTUAL_ADDRESS iblParamsAddress = 0; 

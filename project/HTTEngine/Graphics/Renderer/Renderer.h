@@ -3,13 +3,11 @@
 #include <cstddef>
 #include <span>
 #include <list>
-#include <map>
 #include <memory>
 #include <vector>
 #include <string>
 #include <cstdint>
 #include <utility>
-#include <unordered_map>
 
 #include "HTTEngine/Core/Handle.h"
 #include "HTTEngine/Math/MathIncludes.h"
@@ -21,10 +19,12 @@
 #include "HTTEngine/Graphics/Renderer/GameScreen.h"
 #include "HTTEngine/Graphics/IBL/IBLEnvironment.h"
 #include "HTTEngine/Graphics/Model/ModelManager.h"
+#include "HTTEngine/Graphics/Primitive/PrimitiveMesh.h"
 
 
 // 前方宣言
 struct Entity;
+struct MeshRequest;
 struct PolylineMeshData;
 class RenderContext;
 class RenderWindow;
@@ -134,7 +134,29 @@ public:
 		Camera* camera = nullptr;                                  // カメラ設定
 		bool receivesDecals = true;                                // false：デカールを受けない（不透明なときだけ効く）
 		bool castsShadows = true;                                  // false: 影を落とさない
-		bool isBillboard = false;                                  // 使わない（円柱をカメラに向けても意味が無い）。PushMesh が読むので置いてある
+		bool isBillboard = false;                                  // 使わない（円柱をカメラに向けても意味が無い）。PushStaticMesh が読むので置いてある
+	};
+
+	// --- 3Dカプセルの描画設定 ---
+	// 形は半径 1・高さ 4（Y が -2〜2。-1〜1 が円柱で、その上下に半球。真ん中が原点）。大きさは transform.scale で変える（DrawSphere と同じ）
+	// Y の大きさを変えると、半球ごと縦に伸びる
+	struct CapsuleConfig : DrawTarget {
+		Transform transform;                                       // 拡縮、回転、移動
+		Vector4 color = {1.0f, 1.0f, 1.0f, 1.0f};                  // 色
+		float alphaCutoff = 0.0f;                                  // これ以下のアルファのピクセルを捨てる
+		Transform uvTransform;                                     // UVの拡縮、回転、移動（U が周り・V が高さ。上が 0）
+		uint32_t textureHandle = 0;                                // テクスチャハンドル
+		int subdivision = 24;                                      // 周りの分割数（半球の縦は、その 1/4。3 より少ないと描かない）
+		ShadingType shadingType = ShadingType::Unlit;              // シェーディング設定
+		BlendMode blendMode = BlendMode::Normal;                   // ブレンド設定
+		RasterizerType rasterizerType = RasterizerType::SolidBack; // ラスタライザ設定
+		DepthMode depthMode = DepthMode::TestWrite;                // 深度設定
+		const MaterialParams* material = nullptr;                  // 光沢・金属感・自己発光など（nullptr なら既定の値。切り抜きは alphaCutoff の方を使う）
+		IBLEnvironment* env = nullptr;                             // 環境光（PBR に要る。無ければ PBR の代わりに Half Lambert で描く）
+		Camera* camera = nullptr;                                  // カメラ設定
+		bool receivesDecals = true;                                // false：デカールを受けない（不透明なときだけ効く）
+		bool castsShadows = true;                                  // false: 影を落とさない
+		bool isBillboard = false;                                  // 使わない（カプセルをカメラに向けても意味が無い）。PushStaticMesh が読むので置いてある
 	};
 
 	// --- 3D矩形の描画設定 ---
@@ -487,6 +509,11 @@ public:
 	static void DrawCylinder(const CylinderConfig& config);
 
 	/// <summary>
+	/// 3Dカプセルの描画リクエストを追加する
+	/// </summary>
+	static void DrawCapsule(const CapsuleConfig& config);
+
+	/// <summary>
 	/// AABBの描画リクエストを追加する
 	/// </summary>
 	static void DrawAABB(const AABBConfig& config);
@@ -521,19 +548,18 @@ private:
 	friend struct std::default_delete<Renderer>;
 	static std::unique_ptr<Renderer> instance_;
 
-	// コードで作る形の頂点・番号（球・円柱のキャッシュで共通）
-	struct MeshGeometry {
-		std::vector<Vertex3dData> vertices;
-		std::vector<uint32_t> indices;
-	};
-	std::unordered_map<int, MeshGeometry> sphereGeometryCache_; // 球（分割数ごと）
-	// 円柱・筒（分割数とふたの有無ごと）。std::pair には std::hash が無いので unordered_map ではなく map（鍵の大小で並べて探す。数個しか入らないので速さは変わらない）
-	std::map<std::pair<int, bool>, MeshGeometry> cylinderGeometryCache_;
+	// コードで作る形（球・円柱・筒・カプセル・箱）の、GPU に置いたままの頂点と番号（形と分割数ごとに1回だけ作る）
+	PrimitiveMeshCache primitiveMeshes_;
 
-	// メッシュの共通作成部分（カメラの方を向かせるかは config.isBillboard で決める）
+	// メッシュのリクエストの、形（頂点）以外の所を Config から作る（マテリアル・行列・描き方・描き分け）
+	template<class TConfig> static MeshRequest MakeMeshRequest(const TConfig& config, const Matrix4x4& worldMatrix, BillboardMode billboard);
+	// 頂点を毎フレーム渡すメッシュ（カメラの方を向かせるかは config.isBillboard で決める）。頂点は描くときに、このフレーム用のバッファへ写す
 	template<class TConfig> static void PushMesh(const TConfig& config, std::vector<Vertex3dData>&& vertices, std::vector<uint32_t>&& indices, const Matrix4x4& worldMatrix);
 	// 同じ物で、カメラの方を向かせ方を billboard で渡す（Y 軸だけ回す AxisY も使える）
 	template<class TConfig> static void PushMesh(const TConfig& config, std::vector<Vertex3dData>&& vertices, std::vector<uint32_t>&& indices, const Matrix4x4& worldMatrix, BillboardMode billboard);
+	// GPU に置いた形（PrimitiveMeshCache）のメッシュ。頂点は写さず、置いてあるバッファを指すだけ（同じ形・同じ見た目の物は、RenderQueue が1回の描画にまとめる）
+	// カメラの方を向かせるかは config.isBillboard で決める。形を作れないとき（分割数が少なすぎる）は描かない
+	template<class TConfig> static void PushStaticMesh(const TConfig& config, PrimitiveMeshCache::Shape shape, int subdivision, const Matrix4x4& worldMatrix);
 
 	template<class TConfig> static void PushSprite(const TConfig& config, Vector2 lb, Vector2 lt, Vector2 rb, Vector2 rt, 
 		Vector2 uvLb, Vector2 uvLt, Vector2 uvRb, Vector2 uvRt);
@@ -597,24 +623,10 @@ private:
 	static Vector3 CalcQuadNormal(const Vector3& lb, const Vector3& rb, const Vector3& lt);
 
 	/// <summary>
-	/// 8頂点のボックスをModelDescの頂点・インデックスに変換する（AABB/OBB共通）
-	/// <para>面ごとに外向き法線を計算し、裏面カリングと整合する巻き順で6面を生成する</para>
+	/// 1辺 2 の箱（PrimitiveMeshCache の Box）を置くワールド行列を作る（AABB・OBB で共通）
+	/// <para>1〜3行目が X・Y・Z の軸 × 大きさの半分、4行目が中心（箱の -1〜1 が、中心 ± 軸 × 大きさの半分になる）</para>
 	/// </summary>
-	/// <param name="corners">ボックスの8頂点（ビット: bit0=X,bit1=Y,bit2=Z / 0=min,1=max）</param>
-	/// <param name="center">ボックス中心（面の外向き判定に使用）</param>
-	static void MakeBoxGeometry(const std::array<Vector3, 8>& corners, const Vector3& center, std::vector<Vertex3dData>& outVertices, std::vector<uint32_t>& outIndices);
-
-	/// <summary>
-	/// 球のジオメトリを生成する（頂点・インデックス）
-	/// subdivision: 経線・緯線の分割数
-	/// </summary>
-	static MeshGeometry GenerateSphereGeometry(int subdivision);
-
-	/// <summary>
-	/// 円柱のジオメトリを生成する（半径 1・高さ 2。Y が -1〜1）
-	/// <para>hasCaps が false なら、ふたの代わりに内向きの壁を作る（筒）。法線を内向き・巻き順を逆にした壁なので、裏面カリングのまま中から見え、光も正しく当たる</para>
-	/// </summary>
-	/// <param name="subdivision">周りの分割数（3 以上）</param>
-	/// <param name="hasCaps">上下のふたを作るか</param>
-	static MeshGeometry GenerateCylinderGeometry(int subdivision, bool hasCaps);
+	/// <param name="axes">箱の3本の軸（正規化・直交）</param>
+	/// <param name="halfSize">中心から面までの長さ</param>
+	static Matrix4x4 MakeBoxWorldMatrix(const std::array<Vector3, 3>& axes, const Vector3& halfSize, const Vector3& center);
 };

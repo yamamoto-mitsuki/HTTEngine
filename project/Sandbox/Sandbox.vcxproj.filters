@@ -19,6 +19,9 @@
     <Filter Include="Source\Scripts\Effects">
       <UniqueIdentifier>{8e3b6a52-1f4d-4c97-b2a8-6d05e9c1f374}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Scripts\Rendering">
+      <UniqueIdentifier>{2b7d4e19-6c3a-4f85-9e12-a4c8f0d63b57}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
@@ -33,6 +36,9 @@
     </ClCompile>
     <ClCompile Include="Source\Scripts\Effects\ShockwaveLoopTest.cpp">
       <Filter>Source\Scripts\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Scripts\Rendering\PrimitiveInstancingTest.cpp">
+      <Filter>Source\Scripts\Rendering</Filter>
     </ClCompile>
     <ClCompile Include="Source\AttackParts\DashToTarget.cpp">
       <Filter>Source\AttackParts</Filter>
@@ -59,6 +65,9 @@
     </ClInclude>
     <ClInclude Include="Source\Scripts\Effects\ShockwaveLoopTest.h">
       <Filter>Source\Scripts\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scripts\Rendering\PrimitiveInstancingTest.h">
+      <Filter>Source\Scripts\Rendering</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

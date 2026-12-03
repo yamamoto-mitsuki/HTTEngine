@@ -12,7 +12,6 @@
 #include "HTTEngine/Graphics/Pipeline/VertexFormat.h"
 #include "HTTEngine/Graphics/Material/MaterialManager.h"
 #include "HTTEngine/Graphics/Model/ModelManager.h"
-#include "HTTEngine/Graphics/Model/OutlineNormal.h"
 #include "HTTEngine/Graphics/Pipeline/ShaderPackageLoader.h"
 #include "HTTEngine/Graphics/Texture/TextureManager.h"
 #include "HTTEngine/Graphics/Renderer/DrawRequest.h"
@@ -20,7 +19,6 @@
 #include "HTTEngine/Graphics/Renderer/RenderContext.h"
 #include "HTTEngine/Graphics/Renderer/SkinCache.h"
 #include "HTTEngine/Graphics/RenderTarget/RenderWindow.h"
-#include "HTTEngine/Math/MathUtility.h"
 
 // 静的メンバ変数
 std::unique_ptr<Renderer> Renderer::instance_ = nullptr;
@@ -172,19 +170,10 @@ void Renderer::ApplyDissolve(Material3dData& material, const DissolveParams& dis
 	material.dissolveTextureIndex = (dissolve.noiseTextureHandle != 0) ? dissolve.noiseTextureHandle : TextureManager::Load(ToPath(kDefaultDissolveNoisePath));
 }
 
-// ===== メッシュの共通作成部分 =====
-template<class TConfig> 
-void Renderer::PushMesh(const TConfig& config, std::vector<Vertex3dData>&& vertices, std::vector<uint32_t>&& indices, const Matrix4x4& worldMatrix) {
-	PushMesh(config, std::move(vertices), std::move(indices), worldMatrix, config.isBillboard ? BillboardMode::Full : BillboardMode::None);
-}
-
-template<class TConfig> 
-void Renderer::PushMesh(const TConfig& config, std::vector<Vertex3dData>&& vertices, std::vector<uint32_t>&& indices, 
-	const Matrix4x4& worldMatrix, BillboardMode billboard) {
-	// --- bind情報、頂点データ ---
+// ===== メッシュの共通作成部分（形以外）=====
+template<class TConfig>
+MeshRequest Renderer::MakeMeshRequest(const TConfig& config, const Matrix4x4& worldMatrix, BillboardMode billboard) {
 	MeshRequest req;
-	req.vertices = std::move(vertices);
-	req.indices = std::move(indices);
 	// --- マテリアル：Config が material を持っていて、何かを指していれば、その値（光沢・金属感・自己発光など）---
 	MaterialValues values;
 	if constexpr (requires { config.material; }) {
@@ -222,7 +211,54 @@ void Renderer::PushMesh(const TConfig& config, std::vector<Vertex3dData>&& verti
 	}
 	// 半透明のソートに使うカメラとの距離
 	req.cameraDistanceSq = CameraDistanceSq(worldMatrix, config.camera);
+	return req;
+}
+
+// ===== 頂点を毎フレーム渡すメッシュ =====
+template<class TConfig>
+void Renderer::PushMesh(const TConfig& config, std::vector<Vertex3dData>&& vertices, std::vector<uint32_t>&& indices, const Matrix4x4& worldMatrix) {
+	PushMesh(config, std::move(vertices), std::move(indices), worldMatrix, config.isBillboard ? BillboardMode::Full : BillboardMode::None);
+}
+
+template<class TConfig>
+void Renderer::PushMesh(const TConfig& config, std::vector<Vertex3dData>&& vertices, std::vector<uint32_t>&& indices,
+	const Matrix4x4& worldMatrix, BillboardMode billboard) {
+	MeshRequest req = MakeMeshRequest(config, worldMatrix, billboard);
+	// 頂点と番号はリクエストが持ち、描くときにこのフレーム用のバッファへ写す
+	req.vertices = std::move(vertices);
+	req.indices = std::move(indices);
 	RenderQueue::Request(std::move(req));
+}
+
+// ===== GPU に置いた形のメッシュ =====
+template<class TConfig>
+void Renderer::PushStaticMesh(const TConfig& config, PrimitiveMeshCache::Shape shape, int subdivision, const Matrix4x4& worldMatrix) {
+	const PrimitiveMeshCache::GpuMesh* mesh = instance_->primitiveMeshes_.Get(shape, subdivision);
+	if (mesh == nullptr) {
+		return; // 分割数が少なすぎて形にならない
+	}
+	MeshRequest req = MakeMeshRequest(config, worldMatrix, config.isBillboard ? BillboardMode::Full : BillboardMode::None);
+	// モデルと同じく、GPU に置いてあるバッファを指すだけ（頂点は写さない）
+	req.isStatic = true;
+	req.vbv = mesh->vbv;
+	req.ibv = mesh->ibv;
+	req.indexCount = mesh->indexCount;
+	RenderQueue::Request(std::move(req));
+}
+
+// ===== 箱を置くワールド行列（1辺 2 の箱の -1〜1 を、中心 ± 軸 × 大きさの半分 にする）=====
+Matrix4x4 Renderer::MakeBoxWorldMatrix(const std::array<Vector3, 3>& axes, const Vector3& halfSize, const Vector3& center) {
+	const std::array<float, 3> halfSizes = {halfSize.x, halfSize.y, halfSize.z};
+	Matrix4x4 world = MakeIdentity4x4();
+	for (int axis = 0; axis < 3; ++axis) {
+		world.m[axis][0] = axes[axis].x * halfSizes[axis];
+		world.m[axis][1] = axes[axis].y * halfSizes[axis];
+		world.m[axis][2] = axes[axis].z * halfSizes[axis];
+	}
+	world.m[3][0] = center.x;
+	world.m[3][1] = center.y;
+	world.m[3][2] = center.z;
+	return world;
 }
 
 // ===== スプライトの共通作成部分 =====
@@ -455,60 +491,38 @@ void Renderer::DrawMesh(const MeshConfig& config, std::vector<Vertex3dData> vert
 
 // ===== AABB =====
 void Renderer::DrawAABB(const AABBConfig& config) {
-	// AABB
+	// 1辺 2 の箱を、AABB の中心へ、軸はワールドのまま・大きさの半分で置く
 	const AABB& box = config.aabb;
-	Vector3 center = {(box.min.x + box.max.x) * 0.5f, (box.min.y + box.max.y) * 0.5f, (box.min.z + box.max.z) * 0.5f};
-	const std::array<Vector3, 8> corners = box.GetCorners();
-	// 頂点データ
-	std::vector<Vertex3dData> vertices;
-	std::vector<uint32_t> indices;
-	MakeBoxGeometry(corners, center, vertices, indices);
-	// メッシュ作成
-	PushMesh(config, std::move(vertices), std::move(indices), MakeIdentity4x4());
+	const Vector3 center = (box.min + box.max) * 0.5f;
+	const Vector3 halfSize = (box.max - box.min) * 0.5f;
+	static constexpr std::array<Vector3, 3> kWorldAxes = {{{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}}};
+	PushStaticMesh(config, PrimitiveMeshCache::Shape::Box, 0, MakeBoxWorldMatrix(kWorldAxes, halfSize, center));
 }
 
 // ===== OBB =====
 void Renderer::DrawOBB(const OBBConfig& config) {
-	// OBB
+	// 1辺 2 の箱を、OBB の軸・大きさの半分・中心で置く（法線はワールド行列の逆行列の転置で回るので、伸ばしても面に垂直なまま）
 	const OBB& obb = config.obb;
-	const std::array<Vector3, 8> corners = obb.GetCorners();
-	// 頂点生成
-	std::vector<Vertex3dData> vertices;
-	std::vector<uint32_t> indices;
-	MakeBoxGeometry(corners, obb.center, vertices, indices);
-	// メッシュ作成
-	PushMesh(config, std::move(vertices), std::move(indices), MakeIdentity4x4());
+	PushStaticMesh(config, PrimitiveMeshCache::Shape::Box, 0, MakeBoxWorldMatrix(obb.axes, obb.size, obb.center));
 }
 
 // ===== Sphere =====
 void Renderer::DrawSphere(const SphereConfig& config) {
-	// ジオメトリキャッシュ（分割数ごとに1回生成）
-	auto it = instance_->sphereGeometryCache_.find(config.subdivision);
-	if (it == instance_->sphereGeometryCache_.end()) {
-		it = instance_->sphereGeometryCache_.emplace(config.subdivision, GenerateSphereGeometry(config.subdivision)).first;
-	}
-	const MeshGeometry& geo = it->second;
-	Matrix4x4 worldMatrix = MakeAffineMatrix(config.transform.scale, config.transform.rotation, config.transform.translation);
-	// キャッシュはコピーして渡す（Requestが所有するため）
-	PushMesh(config, std::vector<Vertex3dData>(geo.vertices), std::vector<uint32_t>(geo.indices), worldMatrix);
+	const Matrix4x4 worldMatrix = MakeAffineMatrix(config.transform.scale, config.transform.rotation, config.transform.translation);
+	PushStaticMesh(config, PrimitiveMeshCache::Shape::Sphere, config.subdivision, worldMatrix);
 }
 
 // ===== Cylinder =====
 void Renderer::DrawCylinder(const CylinderConfig& config) {
-	// 早期リターン（3 より少ないと円にならない）
-	if (config.subdivision < 3) {
-		return;
-	}
-	// ジオメトリキャッシュ（分割数とふたの有無ごとに1回生成）
-	const std::pair<int, bool> key = {config.subdivision, config.hasCaps};
-	auto it = instance_->cylinderGeometryCache_.find(key);
-	if (it == instance_->cylinderGeometryCache_.end()) {
-		it = instance_->cylinderGeometryCache_.emplace(key, GenerateCylinderGeometry(config.subdivision, config.hasCaps)).first;
-	}
-	const MeshGeometry& geo = it->second;
-	Matrix4x4 worldMatrix = MakeAffineMatrix(config.transform.scale, config.transform.rotation, config.transform.translation);
-	// キャッシュはコピーして渡す（Requestが所有するため）
-	PushMesh(config, std::vector<Vertex3dData>(geo.vertices), std::vector<uint32_t>(geo.indices), worldMatrix);
+	const Matrix4x4 worldMatrix = MakeAffineMatrix(config.transform.scale, config.transform.rotation, config.transform.translation);
+	const PrimitiveMeshCache::Shape shape = config.hasCaps ? PrimitiveMeshCache::Shape::Cylinder : PrimitiveMeshCache::Shape::Tube;
+	PushStaticMesh(config, shape, config.subdivision, worldMatrix);
+}
+
+// ===== Capsule =====
+void Renderer::DrawCapsule(const CapsuleConfig& config) {
+	const Matrix4x4 worldMatrix = MakeAffineMatrix(config.transform.scale, config.transform.rotation, config.transform.translation);
+	PushStaticMesh(config, PrimitiveMeshCache::Shape::Capsule, config.subdivision, worldMatrix);
 }
 
 
@@ -752,194 +766,6 @@ Vector3 Renderer::CalcQuadNormal(const Vector3& lb, const Vector3& rb, const Vec
 	return Normalize(Cross(edgeR, edgeU));
 }
 
-
-//=============================================================================
-// 球のジオメトリを生成（頂点・インデックス）
-// 生成したジオメトリはsphereGeometryCache_にキャッシュされる
-//=============================================================================
-Renderer::MeshGeometry Renderer::GenerateSphereGeometry(int subdivision) {
-	const float kLonEvery = MathUtility::kTwoPi / static_cast<float>(subdivision);
-	const float kLatEvery = MathUtility::kPi / static_cast<float>(subdivision);
-	const int kVertPerRow = subdivision + 1;
-
-	MeshGeometry geo;
-	geo.vertices.reserve(kVertPerRow * kVertPerRow);
-	geo.indices.reserve(subdivision * subdivision * 6);
-
-	for (int latIndex = 0; latIndex <= subdivision; ++latIndex) {
-		float lat = -MathUtility::kPi / 2.0f + kLatEvery * latIndex;
-		float v = 1.0f - static_cast<float>(latIndex) / static_cast<float>(subdivision);
-		for (int lonIndex = 0; lonIndex <= subdivision; ++lonIndex) {
-			float lon = kLonEvery * lonIndex;
-			float u = static_cast<float>(lonIndex) / static_cast<float>(subdivision);
-			float x = std::cos(lat) * std::cos(lon);
-			float y = std::sin(lat);
-			float z = std::cos(lat) * std::sin(lon);
-			geo.vertices.push_back({
-			    {x, y, z, 1.0f},
-                {u, v},
-                {x, y, z},
-                {x, y, z} // 輪郭線の向き（球は継ぎ目・極で分かれた頂点も法線が同じなので、法線のまま）
-            });
-		}
-	}
-
-	for (int latIndex = 0; latIndex < subdivision; ++latIndex) {
-		for (int lonIndex = 0; lonIndex < subdivision; ++lonIndex) {
-			uint32_t lb = latIndex * kVertPerRow + lonIndex;
-			uint32_t lt = (latIndex + 1) * kVertPerRow + lonIndex;
-			uint32_t rb = latIndex * kVertPerRow + (lonIndex + 1);
-			uint32_t rt = (latIndex + 1) * kVertPerRow + (lonIndex + 1);
-			geo.indices.insert(geo.indices.end(), {lb, lt, rb, lt, rt, rb});
-		}
-	}
-
-	return geo;
-}
-
-
-//=============================================================================
-// 円柱のジオメトリを生成（頂点・インデックス）
-// 半径 1・高さ 2（Y が -1〜1）。生成したジオメトリは cylinderGeometryCache_ にキャッシュされる
-// 巻き順は球と同じ（外から見て時計回りが表。裏面カリング D3D12_CULL_MODE_BACK と整合）
-//=============================================================================
-Renderer::MeshGeometry Renderer::GenerateCylinderGeometry(int subdivision, bool hasCaps) {
-	const float kAngleEvery = MathUtility::kTwoPi / static_cast<float>(subdivision);
-	MeshGeometry geo;
-
-	// --- 側面の壁を 1 枚足す（outward が true なら外向き、false なら内向き）---
-	// 角度ごとに「下・上」の 2 頂点を積む。i が subdivision の所は i が 0 の所と同じ位置で、U だけ 1（絵の継ぎ目で U が 1 → 0 と戻らないように）
-	const auto addWall = [&geo, subdivision, kAngleEvery](bool outward) {
-		const uint32_t base = static_cast<uint32_t>(geo.vertices.size());
-		const float normalSign = outward ? 1.0f : -1.0f;
-		for (int i = 0; i <= subdivision; ++i) {
-			const float angle = kAngleEvery * static_cast<float>(i);
-			const float x = std::cos(angle);
-			const float z = std::sin(angle);
-			const float u = static_cast<float>(i) / static_cast<float>(subdivision);
-			const Vector3 normal = {x * normalSign, 0.0f, z * normalSign}; // 中心から外へ（内向きの壁は中心へ）
-			geo.vertices.push_back({{x, -1.0f, z, 1.0f}, {u, 1.0f}, normal}); // 下（V = 1。画像の下）
-			geo.vertices.push_back({{x, 1.0f, z, 1.0f}, {u, 0.0f}, normal});  // 上（V = 0。画像の上）
-		}
-		for (int i = 0; i < subdivision; ++i) {
-			const uint32_t lb = base + static_cast<uint32_t>(i) * 2; // 左下（今の角度の下）
-			const uint32_t lt = lb + 1;                              // 左上（今の角度の上）
-			const uint32_t rb = lb + 2;                              // 右下（次の角度の下）
-			const uint32_t rt = lb + 3;                              // 右上（次の角度の上）
-			if (outward) {
-				geo.indices.insert(geo.indices.end(), {lb, lt, rb, lt, rt, rb}); // 外から見て時計回り（球と同じ並び）
-			} else {
-				geo.indices.insert(geo.indices.end(), {lb, rb, lt, lt, rb, rt}); // 逆回り＝中から見て時計回り
-			}
-		}
-	};
-
-	// --- ふたを 1 枚足す（y が 1 なら上、-1 なら下）---
-	// 真ん中の点と、周りの点を結んだ三角形（ピザの形）。ふたには絵の継ぎ目が無いので、周りの点は subdivision 個
-	const auto addCap = [&geo, subdivision, kAngleEvery](float y) {
-		const uint32_t center = static_cast<uint32_t>(geo.vertices.size());
-		const Vector3 normal = {0.0f, y, 0.0f}; // まっすぐ上（下のふたはまっすぐ下）
-		geo.vertices.push_back({{0.0f, y, 0.0f, 1.0f}, {0.5f, 0.5f}, normal});
-		for (int i = 0; i < subdivision; ++i) {
-			const float angle = kAngleEvery * static_cast<float>(i);
-			const float x = std::cos(angle);
-			const float z = std::sin(angle);
-			geo.vertices.push_back({{x, y, z, 1.0f}, {x * 0.5f + 0.5f, z * 0.5f + 0.5f}, normal}); // 絵の真ん中の円を貼る
-		}
-		for (int i = 0; i < subdivision; ++i) {
-			const uint32_t current = center + 1 + static_cast<uint32_t>(i);
-			const uint32_t next = center + 1 + static_cast<uint32_t>((i + 1) % subdivision); // 最後は最初の点へ戻る
-			if (y > 0.0f) {
-				geo.indices.insert(geo.indices.end(), {center, next, current}); // 上のふた：真上から見ると角度は反時計回りに増えるので、逆に並べて時計回り
-			} else {
-				geo.indices.insert(geo.indices.end(), {center, current, next}); // 下のふた：真下から見ると角度は時計回りに増える
-			}
-		}
-	};
-
-	addWall(true);
-	if (hasCaps) {
-		addCap(1.0f);
-		addCap(-1.0f);
-	} else {
-		addWall(false); // ふたが無いと中が見えるので、内向きの壁を足す（両面描きにすると、内側の法線が外向きのままで陰が逆になる）
-	}
-	// 輪郭線で押し出す向き（ふたと壁の境目で頂点が分かれているので、同じ位置なら同じ向きにする）
-	OutlineNormal::Build(geo.vertices, geo.indices);
-	return geo;
-}
-
-
-//=============================================================================
-// 8頂点のボックスを6面(24頂点・36インデックス)のジオメトリに変換する
-// 面ごとに外向き法線を計算し、cross(rb-lb, lt-lb)が外向きになる巻き順で生成する
-// （裏面カリング D3D12_CULL_MODE_BACK と整合）
-//=============================================================================
-void Renderer::MakeBoxGeometry(const std::array<Vector3, 8>& corners, const Vector3& center, std::vector<Vertex3dData>& outVertices, std::vector<uint32_t>& outIndices) {
-	// 各面の頂点を（lb, lt, rb, rt）の順で指定する
-	// cross（rb - lb, lt - lb）が外向きになるようにする
-	const std::array<std::array<int, 4>, 6> kFaces = {{
-	    {1, 5, 3, 7}, // +x
-	    {0, 2, 4, 6}, // -x
-	    {2, 3, 6, 7}, // +Y
-	    {0, 4, 1, 5}, // -Y
-	    {4, 6, 5, 7}, // +Z
-	    {0, 1, 2, 3}, // -Z
-	}};
-	outVertices.clear();
-	outIndices.clear();
-	outVertices.reserve(24);
-	outIndices.reserve(36);
-
-	for (int f = 0; f < 6; ++f) {
-		const Vector3& lb = corners[kFaces[f][0]];
-		const Vector3& lt = corners[kFaces[f][1]];
-		const Vector3& rb = corners[kFaces[f][2]];
-		const Vector3& rt = corners[kFaces[f][3]];
-
-		// ボックスでは「面中心 - ボックス中心」が外向き法線方向に一致する
-		Vector3 faceCenter = {
-		    (lb.x + lt.x + rb.x + rt.x) * 0.25f,
-		    (lb.y + lt.y + rb.y + rt.y) * 0.25f,
-		    (lb.z + lt.z + rb.z + rt.z) * 0.25f,
-		};
-		Vector3 normal = {faceCenter.x - center.x, faceCenter.y - center.y, faceCenter.z - center.z};
-		float len = std::sqrt(normal.x * normal.x + normal.y * normal.y + normal.z * normal.z);
-		if (len > 0.0001f) {
-			normal.x /= len;
-			normal.y /= len;
-			normal.z /= len;
-		}
-
-		uint32_t base = static_cast<uint32_t>(outVertices.size());
-		outVertices.push_back({
-		    {lb.x, lb.y, lb.z, 1.0f},
-            {0.0f, 1.0f},
-            normal
-        });
-		outVertices.push_back({
-		    {lt.x, lt.y, lt.z, 1.0f},
-            {0.0f, 0.0f},
-            normal
-        });
-		outVertices.push_back({
-		    {rb.x, rb.y, rb.z, 1.0f},
-            {1.0f, 1.0f},
-            normal
-        });
-		outVertices.push_back({
-		    {rt.x, rt.y, rt.z, 1.0f},
-            {1.0f, 0.0f},
-            normal
-        });
-		outIndices.insert(outIndices.end(), {base + 0, base + 2, base + 1, base + 2, base + 3, base + 1});
-	}
-	// 輪郭線の向き：箱の中心から角へ（角の3面で分かれた頂点が同じ向きになり、つながったまま膨らむ）
-	// 毎フレーム作る形なので、OutlineNormal::Build（位置で探す表を作る）は使わない
-	for (Vertex3dData& vertex : outVertices) {
-		vertex.outlineNormal = Normalize(Vector3{vertex.position.x - center.x, vertex.position.y - center.y, vertex.position.z - center.z});
-	}
-}
 
 //=============================================================================
 // デカール

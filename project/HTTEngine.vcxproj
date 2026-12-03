@@ -240,6 +240,7 @@
     <ClCompile Include="HTTEngine\Graphics\IBL\PrefilterPass.cpp" />
     <ClCompile Include="HTTEngine\Graphics\Model\ModelImporter.cpp" />
     <ClCompile Include="HTTEngine\Graphics\Model\OutlineNormal.cpp" />
+    <ClCompile Include="HTTEngine\Graphics\Primitive\PrimitiveMesh.cpp" />
     <ClCompile Include="HTTEngine\Graphics\Model\DissolveNoise.cpp" />
     <ClCompile Include="HTTEngine\Graphics\Model\ModelManager.cpp" />
     <ClCompile Include="HTTEngine\Graphics\Model\ModelMaterialImporter.cpp" />
@@ -545,6 +546,7 @@
     <ClInclude Include="HTTEngine\Graphics\IBL\PrefilterPass.h" />
     <ClInclude Include="HTTEngine\Graphics\Model\ModelImporter.h" />
     <ClInclude Include="HTTEngine\Graphics\Model\OutlineNormal.h" />
+    <ClInclude Include="HTTEngine\Graphics\Primitive\PrimitiveMesh.h" />
     <ClInclude Include="HTTEngine\Graphics\Model\DissolveNoise.h" />
     <ClInclude Include="HTTEngine\Graphics\Model\ModelManager.h" />
     <ClInclude Include="HTTEngine\Graphics\Model\ModelMaterialImporter.h" />

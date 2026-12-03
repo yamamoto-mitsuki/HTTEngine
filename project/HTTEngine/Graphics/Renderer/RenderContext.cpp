@@ -56,6 +56,13 @@ static void BindConstantIfUsed(ID3D12GraphicsCommandList* cmdList, const RootSig
 	}
 }
 
+// ===== 物ごとの行列（gObjectTransforms）を、このフレーム用のバッファに書いて結ぶ =====
+// StructuredBuffer なので、定数バッファ（256 バイトずつ）と違って、すき間無く並べて書ける（1つ 144 バイト）
+static void BindObjectTransforms(ID3D12GraphicsCommandList* cmdList, const RootSignatureInfo& rs, FrameUploadBuffer& upload, std::span<const ObjectTransformData> transforms) {
+	const FrameUploadBuffer::Allocation allocation = upload.PushArray(transforms.data(), transforms.size());
+	cmdList->SetGraphicsRootShaderResourceView(SlotOf(rs, RootBind::ObjectTransform), allocation.gpuAddress);
+}
+
 
 //=============================================================================
 // 初期化・解放
@@ -95,13 +102,15 @@ void RenderContext::ResetFrame() { instance_->frameUploadBuffer_.Reset(); }
 //=============================================================================
 // メッシュ描画
 //=============================================================================
-void RenderContext::DrawMesh(const MeshRequest& req) {
+void RenderContext::DrawMesh(const MeshRequest& req, std::span<const ObjectTransformData> transforms) {
+	if (transforms.empty()) {
+		return;
+	}
 	auto* cmdList = DirectXCommon::GetCommandList();
 	FrameUploadBuffer& upload = instance_->frameUploadBuffer_;
 
-	// ===== 定数（動的・静的共通） =====
+	// ===== 定数（動的・静的共通。まとめて描く物はみんな同じマテリアル） =====
 	D3D12_GPU_VIRTUAL_ADDRESS materialAddress = upload.PushConstant(req.materialData);
-	D3D12_GPU_VIRTUAL_ADDRESS transformAddress = upload.PushConstant(req.objectTransformData);
 
 	// ===== ジオメトリ =====
 	uint32_t indexCount = 0;
@@ -138,8 +147,8 @@ void RenderContext::DrawMesh(const MeshRequest& req) {
 	const RootSignatureInfo& rs = PSOManager::GetRootSignatureInfo(prog);
 	// Material
 	cmdList->SetGraphicsRootConstantBufferView(SlotOf(rs, RootBind::Material), materialAddress);
-	// TransformationMatrix
-	cmdList->SetGraphicsRootConstantBufferView(rs.slotOf.at(RootBind::ObjectTransform), transformAddress);
+	// 物ごとの行列（まとめて描く物の数だけ）
+	BindObjectTransforms(cmdList, rs, upload, transforms);
 	// --- ライト（そのシェーダーが使っている種類だけ結ぶ） ---
 	BindConstantIfUsed(cmdList, rs, RootBind::DirectionalLight, instance_->frameDirectionalLightBuffer_->GetGPUVirtualAddress());
 	BindConstantIfUsed(cmdList, rs, RootBind::PointLights, instance_->framePointLightsBuffer_->GetGPUVirtualAddress());
@@ -162,7 +171,7 @@ void RenderContext::DrawMesh(const MeshRequest& req) {
 	GPU_MARKER(cmdList, marker.c_str());
 #endif
 	DirectXCommon::IncrementDrawCallCount();
-	cmdList->DrawIndexedInstanced(indexCount, 1, 0, 0, 0);
+	cmdList->DrawIndexedInstanced(indexCount, static_cast<UINT>(transforms.size()), 0, 0, 0);
 }
 
 
@@ -201,7 +210,8 @@ void RenderContext::DrawDecal(const DecalRequest& req, uint32_t depthIndex) {
 	// ===== 定数（シェーダーが使っている物だけ結ぶ）=====
 	const RootSignatureInfo& rs = PSOManager::GetRootSignatureInfo(req.programId);
 	// 箱の位置（VS）
-	cmdList->SetGraphicsRootConstantBufferView(SlotOf(rs, RootBind::ObjectTransform), upload.PushConstant(MakeObjectTransform(req.worldMatrix)));
+	const ObjectTransformData transform = MakeObjectTransform(req.worldMatrix);
+	BindObjectTransforms(cmdList, rs, upload, {&transform, 1});
 	// 箱の中へ戻す行列と深度（PS。全部のデカールで共通）
 	DecalData decal;
 	decal.worldToDecal = Inverse(req.worldMatrix);
@@ -400,7 +410,6 @@ void RenderContext::DrawLines(const LineRequest& req, uint32_t programId, const 
 
 	// ===== このフレーム用のバッファに書く =====
 	D3D12_GPU_VIRTUAL_ADDRESS materialAddress = upload.PushConstant(material);
-	D3D12_GPU_VIRTUAL_ADDRESS transformAddress = upload.PushConstant(req.objectTransformData);
 	FrameUploadBuffer::Allocation vertices = upload.PushArray(req.vertices.data(), vertexCount);
 
 	// ===== ジオメトリ =====
@@ -415,8 +424,8 @@ void RenderContext::DrawLines(const LineRequest& req, uint32_t programId, const 
 	// ===== ShaderConstantsバインド =====
 	// Material
 	cmdList->SetGraphicsRootConstantBufferView(rs.slotOf.at(RootBind::Material), materialAddress);
-	// TransformationMatrix
-	cmdList->SetGraphicsRootConstantBufferView(rs.slotOf.at(RootBind::ObjectTransform), transformAddress);
+	// 線の行列（1つだけ）
+	BindObjectTransforms(cmdList, rs, upload, {&req.objectTransformData, 1});
 
 	// ===== Draw Call =====
 	DirectXCommon::IncrementDrawCallCount();

@@ -81,7 +81,7 @@ void RootSignatureManager::AddVertexStage(std::vector<MergedBind>& binds, const 
 //=============================================================================
 std::optional<RootBind> RootSignatureManager::NameToRole(std::string_view name) {
 	static const std::unordered_map<std::string_view, RootBind> table = {
-	    {"gObjectTransform",      RootBind::ObjectTransform     },
+	    {"gObjectTransforms",     RootBind::ObjectTransform     },
 	    {"gMaterial",             RootBind::Material            },
 	    {"gDirectionalLight",     RootBind::DirectionalLight    },
 	    {"gCamera",               RootBind::Camera              },

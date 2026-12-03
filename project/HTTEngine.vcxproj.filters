@@ -136,6 +136,9 @@
     <Filter Include="HTTEngine\Graphics\Model">
       <UniqueIdentifier>{38bf922a-29c0-4ebd-8942-914689a22d9b}</UniqueIdentifier>
     </Filter>
+    <Filter Include="HTTEngine\Graphics\Primitive">
+      <UniqueIdentifier>{5d1e7c42-8b3a-4f6e-9a21-c7e40b9d3f18}</UniqueIdentifier>
+    </Filter>
     <Filter Include="HTTEngine\Graphics\Pipeline">
       <UniqueIdentifier>{189f9721-d22d-4805-9e92-f7333383271c}</UniqueIdentifier>
     </Filter>
@@ -581,6 +584,9 @@
     </ClCompile>
     <ClCompile Include="HTTEngine\Graphics\Model\OutlineNormal.cpp">
       <Filter>HTTEngine\Graphics\Model</Filter>
+    </ClCompile>
+    <ClCompile Include="HTTEngine\Graphics\Primitive\PrimitiveMesh.cpp">
+      <Filter>HTTEngine\Graphics\Primitive</Filter>
     </ClCompile>
     <ClCompile Include="HTTEngine\Graphics\Model\DissolveNoise.cpp">
       <Filter>HTTEngine\Graphics\Model</Filter>
@@ -1464,6 +1470,9 @@
     </ClInclude>
     <ClInclude Include="HTTEngine\Graphics\Model\OutlineNormal.h">
       <Filter>HTTEngine\Graphics\Model</Filter>
+    </ClInclude>
+    <ClInclude Include="HTTEngine\Graphics\Primitive\PrimitiveMesh.h">
+      <Filter>HTTEngine\Graphics\Primitive</Filter>
     </ClInclude>
     <ClInclude Include="HTTEngine\Graphics\Model\DissolveNoise.h">
       <Filter>HTTEngine\Graphics\Model</Filter>

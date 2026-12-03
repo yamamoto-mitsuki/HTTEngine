@@ -112,11 +112,11 @@ renderer.material.outline.baseColorMix = 1.0f; // 物の色の濃い線にする
 
 ## モデル無しで形を出す（Primitive Renderer）
 
-**Add Component → Rendering3D → Primitive Renderer**（`PrimitiveRendererComponent`）。モデルのファイルを使わずに、球・箱・円柱・筒を描く（Unity の 3D Object → Sphere / Cube / Cylinder の見た目の所）。
+**Add Component → Rendering3D → Primitive Renderer**（`PrimitiveRendererComponent`）。モデルのファイルを使わずに、球・箱・円柱・筒・カプセルを描く（Unity の 3D Object → Sphere / Cube / Cylinder / Capsule の見た目の所）。
 
 | 項目 | 中身 |
 |---|---|
-| Shape | `Sphere`（Scale 1 で直径1）／`Box`（Scale 1 で1辺1。Entity と一緒に回る）／`Cylinder`（円柱。Scale 1 で直径1・高さ1。真ん中が原点）／`Tube`（筒。円柱の上下のふたを外し、内側の壁も描く） |
+| Shape | `Sphere`（Scale 1 で直径1）／`Box`（Scale 1 で1辺1。Entity と一緒に回る）／`Cylinder`（円柱。Scale 1 で直径1・高さ1。真ん中が原点）／`Tube`（筒。円柱の上下のふたを外し、内側の壁も描く）／`Capsule`（円柱の上下に半球。Scale 1 で直径1・高さ2。真ん中が原点。Scale の Y で半球ごと縦に伸びる） |
 | Material → Color | 色（RGBA。0〜1）。テクスチャと掛け合わせる |
 | Material → Intensity | 明るさの倍率（色はそのまま。1 より大きいと HDR の明るさになり、ブルームで光る） |
 | Material → Surface | `Opaque`（不透明）／`Transparent`（Color の A の分だけ透ける。氷・水）／`Additive`（色を足して光る）。Transparent・Additive は奥行きを書かずに、不透明な物の後でカメラから遠い順に描く |
@@ -126,7 +126,9 @@ renderer.material.outline.baseColorMix = 1.0f; // 物の色の濃い線にする
 | Material → Toon Shade Color〜Rim Light Mix | Toon の陰の色・境目・ぼかしと、リムライト（上の「トゥーンの陰」） |
 | Material → Outline Width〜Outline Keep Screen Width | 輪郭線（上の「輪郭線」。Opaque のときだけ） |
 
-- 大きさは Transform の Scale。Collider の初期値（球の半径 0.5・箱の 1×1×1）と同じ大きさなので、Scale だけ変えれば見た目と当たりがそろう。
+- 大きさは Transform の Scale。Collider の初期値（球の半径 0.5・箱の 1×1×1・カプセルの半径 0.5 で高さ 2）と同じ大きさなので、Scale だけ変えれば見た目と当たりがそろう。
+- **たくさん並べても重くなりにくい**。形の頂点は初めて使うときに1回だけ GPU に送り、後は使い回す（毎フレーム送らない）。さらに、**同じ Shape・同じ Material（全部の値が同じ）** の物は、何個あっても1回の描画にまとまる（インスタンシング。違うのは位置・向き・大きさだけでよい）。群衆などで色を何通りかに分けるなら、色の数だけの描画で済む。Stats の Draw Calls で確かめられる。例は Sandbox の `PrimitiveInstancingTest` シーン。
+  - まとまらない物：Material の値が1つでも違う物（色を1体ずつ少しずつ変えると、1体ずつの描画になる）・Surface が Transparent・Additive の物は、カメラから遠い順に並べた結果、隣どうしになった物だけまとまる。
 - 円柱・筒の側面のテクスチャは、U が周り（1 周で 0〜1）、V が高さ（上が 0・下が 1）。筒を `Additive`・`Unlit` にして、上が黒・下が明るい縦のグラデーション（ギザギザでもよい）を貼ると、下が明るく上へ消えていく光の壁になる（加算では黒が透明と同じに見える）。広がる輪（衝撃波）にするときは Scale の X・Z を大きくする。床に立てるときは、真ん中が原点なので Position の Y を高さの半分だけ上げる。例は Sandbox の `ShockwaveTest` シーン。
 - 見た目（`PrimitiveMaterial`）は Elastic Surface の板・支柱と同じ物。PBR は、シーンが環境光を持っていれば（`IScene::GetEnvironment`。DefaultScene は持っている）そのまま、無ければ Half Lambert で描かれる。
 - コードで作るなら `PrimitiveRendererComponent renderer; renderer.shape = PrimitiveShape::Sphere; renderer.material.color = {1, 0, 0, 1}; gameObject.AddComponent(renderer);`（`GameComponent.h` に入っている）。何個も作るなら Prefab の方が楽（[3. Entity](03-Entity.md#prefab同じ-entity-を何個でも作る)）。
@@ -273,11 +275,13 @@ Renderer::DrawSphere(config);
 
 どの `***Config` も `transform`（拡縮・回転・移動）・`color`・`textureHandle`・`shadingType`・`blendMode` を同じ名前で持つ。
 
-`DrawModel` / `DrawSprite` / `DrawSprite3d` / `DrawTriangle` / `DrawSphere` / `DrawAABB` / `DrawOBB` / `DrawLines` / `DrawRect3d` / `DrawQuad2d` / `DrawQuad3d` / `DrawParticle` / **`DrawMesh`** がある（ほかに Text・UI・デカール用の `DrawText2d` / `DrawVectorShape` / `DrawPolyline` / `DrawDecal` もあるが、ふつうは Component で描く）。
+`DrawModel` / `DrawSprite` / `DrawSprite3d` / `DrawTriangle` / `DrawSphere` / `DrawCylinder` / `DrawCapsule` / `DrawAABB` / `DrawOBB` / `DrawLines` / `DrawRect3d` / `DrawQuad2d` / `DrawQuad3d` / `DrawParticle` / **`DrawMesh`** がある（ほかに Text・UI・デカール用の `DrawText2d` / `DrawVectorShape` / `DrawPolyline` / `DrawDecal` もあるが、ふつうは Component で描く）。
 
 - `Renderer::DrawLines` の線は、3D の絵（HDR）に描くので、ブルーム・トーンマップ・色の調整を受ける。デバッグの線を**選んだ色のまま**見たいときは `config.isGizmo = true`（ポストエフェクトの後に描く。物の後ろは描かない。`depthMode = DepthMode::Disable` なら物の後ろでも見える）。エンジンのギズモ（Collider・Hit Shape など）は全部 `isGizmo`。
 
 `DrawMesh` は頂点と番号を自分で並べる形（毎フレーム形が変わる物。軌跡の帯は Trail がこれで描いている）。頂点はワールド座標、既定は両面描き。
+
+- `DrawSphere` / `DrawCylinder` / `DrawCapsule` / `DrawAABB` / `DrawOBB` の形は GPU に置いたまま使い回すので、毎フレーム何千個呼んでもよい。同じ形・同じ見た目（色・テクスチャ・Shading・`material` の値が全部同じ）なら1回の描画にまとまる。`DrawMesh`・`DrawTriangle`・`DrawQuad3d` などは頂点を毎回送るので、たくさん描くなら上の形を使う。
 
 ```cpp
 std::vector<Vertex3dData> vertices = {

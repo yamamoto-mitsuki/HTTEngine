@@ -39,6 +39,9 @@ std::string HierarchyWindow::renameBuffer_;
 bool HierarchyWindow::renameFocusRequest_ = false;
 bool HierarchyWindow::revealRequest_ = false;
 float HierarchyWindow::eyeColumnX_ = 0.0f;
+std::unordered_map<uint64_t, std::vector<Handle<Entity>>> HierarchyWindow::childrenOf_;
+std::vector<Handle<Entity>> HierarchyWindow::roots_;
+float HierarchyWindow::leafRowStep_ = 0.0f;
 
 namespace {
 // Prefab から置いた物の名前の色（Unity と同じく青。一番上は濃く、中身は薄く）
@@ -60,15 +63,8 @@ Handle<Entity> ParentOf(Handle<Entity> handle) {
 	return (entity != nullptr && entity->parent.IsValid()) ? entity->parent : TopParent();
 }
 
-// 子がいるか（いなければ矢印を出さない）
-bool HasChild(Handle<Entity> handle) {
-	for (const Entity& entity : EntityManager::GetAll()) {
-		if (entity.parent == handle) {
-			return true;
-		}
-	}
-	return false;
-}
+// 親子の一覧の鍵（Handle には std::hash が無いので、番号と世代を 64 ビットの数にまとめる）
+uint64_t TreeKeyOf(Handle<Entity> handle) { return (static_cast<uint64_t>(handle.index) << 32) | handle.generation; }
 
 // フォルダか（フォルダの印 FolderComponent が付いているか。無効な Handle なら false）
 bool IsFolder(Handle<Entity> handle) { return EntityManager::Get<FolderComponent>(handle) != nullptr; }
@@ -149,13 +145,12 @@ void HierarchyWindow::Draw() {
 		const float eyeColumnWidth = ImGui::GetTextLineHeight() + ImGui::GetStyle().ItemSpacing.x;
 		eyeColumnX_ = ImGui::GetCursorPosX();
 		ImGui::Indent(eyeColumnWidth);
+		BuildTree();
 		if (UIScreenEditor::IsEditing()) {
 			DrawEntityNode(UIScreenEditor::GetRoot()); // 画面の編集中は、画面の中身だけ（シーンの物は出さない）
 		} else {
-			for (const Entity& entity : EntityManager::GetAll()) {
-				if (!entity.parent.IsValid()) {
-					DrawEntityNode(entity.self);
-				}
+			for (const Handle<Entity> root : roots_) {
+				DrawEntityNode(root);
 			}
 		}
 		ImGui::Unindent(eyeColumnWidth);
@@ -197,9 +192,16 @@ void HierarchyWindow::DrawEntityNode(Handle<Entity> handle) {
 		return;
 	}
 
+	const std::vector<Handle<Entity>>* children = FindChildren(handle);
+	const bool hasChild = (children != nullptr);
+	// 子のいない行が画面の外なら、中身を作らずに高さだけ空ける
+	if (!hasChild && SkipHiddenLeaf(handle)) {
+		return;
+	}
+	const float rowStartY = ImGui::GetCursorPosY(); // 行の高さを測るため（子のいない行だけ）
+
 	const bool isRenaming = (handle == renaming_);
 	const bool isFolder = IsFolder(handle);
-	const bool hasChild = HasChild(handle);
 	ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_DefaultOpen;
 	if (!isRenaming) {
 		flags |= ImGuiTreeNodeFlags_SpanAvailWidth; // 名前の変更中は、矢印の横に入力欄を置くので横幅いっぱいにしない
@@ -271,16 +273,60 @@ void HierarchyWindow::DrawEntityNode(Handle<Entity> handle) {
 		}
 	}
 
-	// --- 子を描く ---
+	// --- 子を描く（描いている途中で一覧は変わらない。作成・削除は EditorHistory の予約なので）---
 	if (isOpen) {
-		for (const Entity& other : EntityManager::GetAll()) {
-			if (other.parent == handle) {
-				DrawEntityNode(other.self);
+		if (children != nullptr) {
+			for (const Handle<Entity> child : *children) {
+				DrawEntityNode(child);
 			}
 		}
 		ImGui::TreePop();
 	}
 	ImGui::PopID();
+	// 子のいない行1つで進んだ量を覚える（画面の外の行を飛ばすときに、同じだけ空ける。名前の入力欄の行は高さが違うので測らない）
+	if (!hasChild && !isRenaming) {
+		leafRowStep_ = ImGui::GetCursorPosY() - rowStartY;
+	}
+}
+
+// ===== 親子の一覧を作り直す =====
+void HierarchyWindow::BuildTree() {
+	// 中の配列は消さずに空にする（毎フレーム作り直しても、確保し直しが起きにくいように）
+	for (auto& [key, children] : childrenOf_) {
+		children.clear();
+	}
+	roots_.clear();
+	for (const Entity& entity : EntityManager::GetAll()) {
+		if (entity.parent.IsValid()) {
+			childrenOf_[TreeKeyOf(entity.parent)].push_back(entity.self);
+		} else {
+			roots_.push_back(entity.self);
+		}
+	}
+	// 子のいなくなった親の空の配列は残しておくと増え続けるので、多くなったら作り直す
+	if (childrenOf_.size() > EntityManager::GetCount() * 2) {
+		std::erase_if(childrenOf_, [](const auto& pair) { return pair.second.empty(); }); // std::erase_if：条件に合う要素を全部消す
+	}
+}
+
+// ===== 子の一覧 =====
+const std::vector<Handle<Entity>>* HierarchyWindow::FindChildren(Handle<Entity> handle) {
+	const auto it = childrenOf_.find(TreeKeyOf(handle));
+	return (it != childrenOf_.end() && !it->second.empty()) ? &it->second : nullptr;
+}
+
+// ===== 画面の外の、子のいない行を飛ばす =====
+bool HierarchyWindow::SkipHiddenLeaf(Handle<Entity> handle) {
+	// まだ行の高さを測っていない・名前の変更中・選んだ物まで送る途中の行は、ふつうに描く
+	if (leafRowStep_ <= 0.0f || handle == renaming_ || (revealRequest_ && handle == selected_)) {
+		return false;
+	}
+	if (ImGui::IsRectVisible(ImVec2(ImGui::GetContentRegionAvail().x, leafRowStep_))) {
+		return false;
+	}
+	// ふつうに描いたときと同じだけ下へ進める（Dummy の後に ItemSpacing の分も進むので、その分を引く）
+	ImGui::Dummy(ImVec2(0.0f, (std::max)(leafRowStep_ - ImGui::GetStyle().ItemSpacing.y, 0.0f)));
+	return true;
 }
 
 //=============================================================================

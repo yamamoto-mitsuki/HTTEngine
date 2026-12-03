@@ -14,7 +14,7 @@ profile: vs_6_0
 #include "ModelSurface.hlsli"
 
 
-VertexShaderOutput main(VertexShaderInput input) {
+VertexShaderOutput main(VertexShaderInput input, uint32_t instanceId : SV_InstanceID) {
     VertexShaderOutput output;
 
     // --- 押し出す向き ---
@@ -25,7 +25,7 @@ VertexShaderOutput main(VertexShaderInput input) {
     // ワールドの位置と押し出す向き（色を塗る VS と同じ変換。Object3dWorld.hlsli）
     float4 worldPos;
     float3 worldNormal;
-    ToWorld(input.position, direction, worldPos, worldNormal);
+    ToWorld(gObjectTransforms[instanceId], input.position, direction, worldPos, worldNormal);
 
     // --- 押し出す向きに膨らませる ---
     // Keep Screen Width：カメラからの距離を掛ける。遠いほど太く出すと、画面の上では同じ太さに見える（Width はカメラから 1m の所での太さ）

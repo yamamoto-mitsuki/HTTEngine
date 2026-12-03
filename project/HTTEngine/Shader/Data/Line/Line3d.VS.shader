@@ -16,11 +16,11 @@ struct VertexShaderInput {
 
 VertexShaderOutput main(VertexShaderInput input) {
     VertexShaderOutput output;
-    float4 worldPos = mul(input.position, gObjectTransform.world);
+    // 線は1回の描画で1つだけ（gObjectTransforms の 0 番）
+    float4 worldPos = mul(input.position, gObjectTransforms[0].world);
     output.position = mul(worldPos, gCamera.viewProj);
     output.worldPos = worldPos.xyz;
     output.color = input.color;
-    return output;
     return output;
 }
 #HLSL_END
