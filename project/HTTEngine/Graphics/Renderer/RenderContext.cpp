@@ -3,6 +3,7 @@
 #include <array>
 #include <vector>
 #include <format>
+#include <string>
 #include <iterator>
 
 #include "HTTEngine/Diagnostics/LogManager.h"
@@ -14,7 +15,6 @@
 #include "HTTEngine/Graphics/RenderTarget/RenderWindow.h"
 #include "HTTEngine/Graphics/Texture/TextureManager.h"
 #include "HTTEngine/Particle/ParticleManager.h"
-#include "HTTEngine/Graphics/GPU/GpuResources.h"
 
 // 静的メンバ変数
 std::unique_ptr<RenderContext> RenderContext::instance_ = nullptr;
@@ -85,18 +85,45 @@ void RenderContext::Release() {
 //=============================================================================
 // このフレームのライト
 //=============================================================================
+// ===== 覚える =====
 void RenderContext::SetFrameLights(const DirectionalLightData& directionalLight, const PointLightListData& pointLights, const SpotLightListData& spotLights) {
-	// GPUの処理が終わるのを待ってから次のフレームに進む作りなので、毎フレーム同じ場所を上書きしてよい
-	std::memcpy(instance_->frameDirectionalLightMappedPtr_, &directionalLight, sizeof(DirectionalLightData));
-	std::memcpy(instance_->framePointLightsMappedPtr_, &pointLights, sizeof(PointLightListData));
-	std::memcpy(instance_->frameSpotLightsMappedPtr_, &spotLights, sizeof(SpotLightListData));
+	RenderContext& self = *instance_;
+	self.directionalLight_ = directionalLight;
+	self.pointLights_ = pointLights;
+	self.spotLights_ = spotLights;
+	// GPU 用の置き場には、次に使うとき（GetFrameLightAddresses）に書く。同じフレームにもう一度呼ばれたら、新しい値で書き直す
+	self.frameLightAddresses_.reset();
+}
+
+// ===== 今の枠に書いた場所 =====
+// 固定の場所に毎フレーム上書きすると、GPU がまだ前のフレームの値を読んでいるうちに書き換えてしまう。だから枠の置き場に書く
+const RenderContext::FrameLightAddresses& RenderContext::GetFrameLightAddresses() {
+	RenderContext& self = *instance_;
+	if (!self.frameLightAddresses_) {
+		FrameUploadBuffer& upload = CurrentUpload();
+		FrameLightAddresses addresses;
+		addresses.directional = upload.PushConstant(self.directionalLight_);
+		addresses.pointLights = upload.PushConstant(self.pointLights_);
+		addresses.spotLights = upload.PushConstant(self.spotLights_);
+		self.frameLightAddresses_ = addresses;
+	}
+	return *self.frameLightAddresses_;
 }
 
 
 //=============================================================================
 // フレームの終わり
 //=============================================================================
-void RenderContext::ResetFrame() { instance_->frameUploadBuffer_.Reset(); }
+void RenderContext::ResetFrame() {
+	RenderContext& self = *instance_;
+	// --- 書き終わった枠の量を残す（Profiler 用）---
+	self.lastFrameUploadBytes_ = CurrentUpload().GetUsedBytes();
+	// --- 新しい枠へ切り替えて、先頭から書く（その枠を前に使ったフレームの GPU の処理は、MoveToNextFrame で終わっている）---
+	self.frameIndex_ = DirectXCommon::GetFrameIndex();
+	CurrentUpload().Reset();
+	// --- ライトは、新しい枠の置き場に書き直す（次に描くとき）---
+	self.frameLightAddresses_.reset();
+}
 
 
 //=============================================================================
@@ -107,7 +134,7 @@ void RenderContext::DrawMesh(const MeshRequest& req, std::span<const ObjectTrans
 		return;
 	}
 	auto* cmdList = DirectXCommon::GetCommandList();
-	FrameUploadBuffer& upload = instance_->frameUploadBuffer_;
+	FrameUploadBuffer& upload = CurrentUpload();
 
 	// ===== 定数（動的・静的共通。まとめて描く物はみんな同じマテリアル） =====
 	D3D12_GPU_VIRTUAL_ADDRESS materialAddress = upload.PushConstant(req.materialData);
@@ -150,9 +177,10 @@ void RenderContext::DrawMesh(const MeshRequest& req, std::span<const ObjectTrans
 	// 物ごとの行列（まとめて描く物の数だけ）
 	BindObjectTransforms(cmdList, rs, upload, transforms);
 	// --- ライト（そのシェーダーが使っている種類だけ結ぶ） ---
-	BindConstantIfUsed(cmdList, rs, RootBind::DirectionalLight, instance_->frameDirectionalLightBuffer_->GetGPUVirtualAddress());
-	BindConstantIfUsed(cmdList, rs, RootBind::PointLights, instance_->framePointLightsBuffer_->GetGPUVirtualAddress());
-	BindConstantIfUsed(cmdList, rs, RootBind::SpotLights, instance_->frameSpotLightsBuffer_->GetGPUVirtualAddress());
+	const FrameLightAddresses& lights = GetFrameLightAddresses();
+	BindConstantIfUsed(cmdList, rs, RootBind::DirectionalLight, lights.directional);
+	BindConstantIfUsed(cmdList, rs, RootBind::PointLights, lights.pointLights);
+	BindConstantIfUsed(cmdList, rs, RootBind::SpotLights, lights.spotLights);
 	// --- IBL（PBRのRootSignatureにだけ存在する） ---
 	if (req.shadingType == ShadingType::PBR) {
 		auto it = rs.slotOf.find(RootBind::IBL);
@@ -180,7 +208,7 @@ void RenderContext::DrawMesh(const MeshRequest& req, std::span<const ObjectTrans
 //=============================================================================
 void RenderContext::DrawDecal(const DecalRequest& req, uint32_t depthIndex) {
 	auto* cmdList = DirectXCommon::GetCommandList();
-	FrameUploadBuffer& upload = instance_->frameUploadBuffer_;
+	FrameUploadBuffer& upload = CurrentUpload();
 
 	// ===== 箱（1辺 1 の立方体。角 i の x・y・z は、i のビット 1・2・4 が立っていれば +0.5、無ければ -0.5）=====
 	// 三角形は外から見て時計回り（表）。描くときは表を捨てて裏を描く（SolidFront）ので、カメラが箱の中にあっても塗れる
@@ -237,7 +265,7 @@ void RenderContext::DrawDecal(const DecalRequest& req, uint32_t depthIndex) {
 //=============================================================================
 void RenderContext::DrawParticles(const ParticleRequest& req) {
 	auto* cmdList = DirectXCommon::GetCommandList();
-	FrameUploadBuffer& upload = instance_->frameUploadBuffer_;
+	FrameUploadBuffer& upload = CurrentUpload();
 	// RootSignature
 	uint32_t prog = PSOManager::GetShaderProgramID(DrawCategory::Particle);
 	const RootSignatureInfo& rs = PSOManager::GetRootSignatureInfo(prog);
@@ -269,7 +297,7 @@ void RenderContext::DrawParticles(const ParticleRequest& req) {
 //=============================================================================
 void RenderContext::DrawSprite(const SpriteRequest& req) {
 	auto* cmdList = DirectXCommon::GetCommandList();
-	FrameUploadBuffer& upload = instance_->frameUploadBuffer_;
+	FrameUploadBuffer& upload = CurrentUpload();
 
 	// ===== このフレーム用のバッファに書く =====
 	D3D12_GPU_VIRTUAL_ADDRESS materialAddress = upload.PushConstant(req.materialData);
@@ -297,7 +325,7 @@ void RenderContext::DrawText2d(const TextRequest& req) {
 		return;
 	}
 	auto* cmdList = DirectXCommon::GetCommandList();
-	FrameUploadBuffer& upload = instance_->frameUploadBuffer_;
+	FrameUploadBuffer& upload = CurrentUpload();
 
 	// ===== 頂点の番号（1文字に三角形2つ。スプライトと同じ並びを、4つずつずらして並べる）=====
 	std::vector<uint32_t> indices;
@@ -340,7 +368,7 @@ void RenderContext::DrawText2d(const TextRequest& req) {
 //=============================================================================
 void RenderContext::DrawVectorShape(const VectorShapeRequest& req) {
 	auto* cmdList = DirectXCommon::GetCommandList();
-	FrameUploadBuffer& upload = instance_->frameUploadBuffer_;
+	FrameUploadBuffer& upload = CurrentUpload();
 
 	// ===== このフレーム用のバッファに書く（毎フレーム値が変わっても、確保済みのバッファの続きに書くだけ）=====
 	D3D12_GPU_VIRTUAL_ADDRESS materialAddress = upload.PushConstant(req.materialData);
@@ -364,7 +392,7 @@ void RenderContext::DrawPolyline(const PolylineRequest& req) {
 		return;
 	}
 	auto* cmdList = DirectXCommon::GetCommandList();
-	FrameUploadBuffer& upload = instance_->frameUploadBuffer_;
+	FrameUploadBuffer& upload = CurrentUpload();
 	const PolylineMeshData& mesh = *req.mesh;
 
 	// ===== このフレーム用のバッファに書く（頂点は全部、番号は描く範囲だけ）=====
@@ -405,7 +433,7 @@ void RenderContext::DrawLines(const LineRequest& req, uint32_t programId, const 
 		return;
 	}
 	auto* cmdList = DirectXCommon::GetCommandList();
-	FrameUploadBuffer& upload = instance_->frameUploadBuffer_;
+	FrameUploadBuffer& upload = CurrentUpload();
 	const RootSignatureInfo& rs = PSOManager::GetRootSignatureInfo(programId);
 
 	// ===== このフレーム用のバッファに書く =====
@@ -437,20 +465,12 @@ void RenderContext::DrawLines(const LineRequest& req, uint32_t programId, const 
 // 初期化（内部）
 //=============================================================================
 void RenderContext::InitInternal() {
-	// ===== 描画ごとに増えるデータの置き場（1つだけ） =====
-	frameUploadBuffer_.Initialize(kFrameUploadBytes, "frameUploadBuffer_");
-
-	// ===== ライト（1フレームに1個。全描画で同じ場所を結ぶので、描画回数分の大きさは要らない） =====
-	// 大きさはCreateUploadBufferの中で256の倍数にそろえられる
-	frameDirectionalLightBuffer_ = GpuResources::CreateMappedUploadBuffer(sizeof(DirectionalLightData), reinterpret_cast<void**>(&frameDirectionalLightMappedPtr_));
-	frameDirectionalLightBuffer_->SetName(L"frameDirectionalLightBuffer_");
-	framePointLightsBuffer_ = GpuResources::CreateMappedUploadBuffer(sizeof(PointLightListData), reinterpret_cast<void**>(&framePointLightsMappedPtr_));
-	framePointLightsBuffer_->SetName(L"framePointLightsBuffer_");
-	frameSpotLightsBuffer_ = GpuResources::CreateMappedUploadBuffer(sizeof(SpotLightListData), reinterpret_cast<void**>(&frameSpotLightsMappedPtr_));
-	frameSpotLightsBuffer_->SetName(L"frameSpotLightsBuffer_");
-	*frameDirectionalLightMappedPtr_ = DirectionalLightData{}; // 最初のSetFrameLightsまでの既定値（白・真下・強さ1）
-	*framePointLightsMappedPtr_ = PointLightListData{};        // ポイントライト0個
-	*frameSpotLightsMappedPtr_ = SpotLightListData{};          // スポットライト0個
+	// ===== 描画ごとに増えるデータの置き場（枠ごとに1つ） =====
+	// 名前に枠の番号を入れる（PIX・DRED のログで、どちらの枠か分かるように）
+	for (size_t i = 0; i < frameUploadBuffers_.size(); ++i) {
+		frameUploadBuffers_[i].Initialize(kFrameUploadBytes, std::format("frameUploadBuffers_[{}]", i));
+	}
+	// ライトは専用のバッファを持たない（最初に描くときに、今の枠の置き場へ書く）
 
 	// ===== パーティクル用の共通Quad =====
 	// 頂点フォーマットは Particle の InputLayout（POSITION + TEXCOORD） = VertexParticleData
@@ -479,35 +499,31 @@ void RenderContext::LogFaultResource(D3D12_GPU_VIRTUAL_ADDRESS faultVA) {
 		return;
 	}
 
-	struct Entry {
-		const char* name;
-		ID3D12Resource* resource;
-	};
-	const auto buffers = std::to_array<Entry>({
-	    {"frameUploadBuffer_",           instance_->frameUploadBuffer_.GetResource()  },
-	    {"frameDirectionalLightBuffer_", instance_->frameDirectionalLightBuffer_.Get()},
-	    {"framePointLightsBuffer_",      instance_->framePointLightsBuffer_.Get()     },
-	    {"frameSpotLightsBuffer_",       instance_->frameSpotLightsBuffer_.Get()      },
-	    {"particleQuadVB_",              instance_->particleQuadVB_.Get()             },
-	    {"particleQuadIB_",              instance_->particleQuadIB_.Get()             },
-	});
-
-	for (const Entry& e : buffers) {
-		if (!e.resource) {
-			continue;
+	// --- faultVA がそのバッファの中なら、ログに出して true ---
+	const auto logIfInside = [faultVA](const std::string& name, ID3D12Resource* resource) {
+		if (!resource) {
+			return false;
 		}
-		D3D12_GPU_VIRTUAL_ADDRESS base = e.resource->GetGPUVirtualAddress(); // GPUアドレス
-		UINT64 size = e.resource->GetDesc().Width;                           // バッファのバイトサイズ
+		const D3D12_GPU_VIRTUAL_ADDRESS base = resource->GetGPUVirtualAddress(); // GPUアドレス
+		const UINT64 size = resource->GetDesc().Width;                           // バッファのバイトサイズ
+		if (faultVA < base || faultVA >= base + size) {
+			return false;
+		}
+		LogManager::Error(std::format("[DRED] fault VA is inside '{}'  offset = {} / {} bytes", name, faultVA - base, size));
+		return true;
+	};
 
-		if (faultVA >= base && faultVA < base + size) {
-			UINT64 offset = faultVA - base;
-			LogManager::Error(std::format("[DRED] fault VA is inside '{}'  offset = {} / {} bytes", e.name, offset, size));
-			if (e.resource == instance_->frameUploadBuffer_.GetResource()) {
-				// 使っていた範囲より後ろなら、確保していない場所を読んでいる
-				LogManager::Error(std::format("[DRED] frameUploadBuffer_ used = {} bytes", instance_->frameUploadBuffer_.GetUsedBytes()));
-			}
+	// --- 枠ごとの置き場（使っていた範囲より後ろなら、確保していない場所を読んでいる）---
+	for (size_t i = 0; i < instance_->frameUploadBuffers_.size(); ++i) {
+		const FrameUploadBuffer& upload = instance_->frameUploadBuffers_[i];
+		if (logIfInside(std::format("frameUploadBuffers_[{}]", i), upload.GetResource())) {
+			LogManager::Error(std::format("[DRED] frameUploadBuffers_[{}] used = {} bytes（今書いている枠は {}）", i, upload.GetUsedBytes(), instance_->frameIndex_));
 			return;
 		}
+	}
+	// --- パーティクル用の共通Quad ---
+	if (logIfInside("particleQuadVB_", instance_->particleQuadVB_.Get()) || logIfInside("particleQuadIB_", instance_->particleQuadIB_.Get())) {
+		return;
 	}
 	LogManager::Error("[DRED] fault VA does not match any RenderContext buffer");
 }

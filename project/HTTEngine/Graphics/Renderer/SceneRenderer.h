@@ -59,15 +59,6 @@ public:
 	// Windowに描く
 	static void RenderToWindow(const Camera* camera, RenderWindow* window, const std::wstring& windowTitle, float windowWidth, float windowHeight);
 
-	// カメラのリングバッファ参照位置リセット
-	static void ResetViewIndex() {
-		instance_->cameraSlot_ = 0;
-		instance_->skybox_->ResetSlot();
-		if (instance_->postProcess_) {
-			instance_->postProcess_->ResetSlot();
-		}
-	}
-
 	static Skybox* GetSkybox() { return instance_->skybox_.get(); }
 	static PostProcess* GetPost() { return instance_->postProcess_.get(); }
 
@@ -122,9 +113,6 @@ private:
 	std::unique_ptr<RenderTexture> postRT_;    // 3D を描く置き場（HDR・深度を読める）
 	std::unique_ptr<PostProcess> postProcess_; // ポストエフェクトと、HDR の絵 → 画面（トーンマップ）
 	std::unique_ptr<ShadowRenderer> shadow_;   // 平行光源の影
-	Microsoft::WRL::ComPtr<ID3D12Resource> cameraCB_;
-	uint8_t* cameraCBMapped_ = nullptr;
-	uint32_t cameraSlot_ = 0;
 
 	FogData fog_;                                 // 霧の値（初期値は霧なし）
 	EnvironmentLightData environment_;            // 環境光の強さ（初期値は全部 1 ＝ 今までの見た目）

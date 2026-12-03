@@ -11,8 +11,11 @@
 /// </summary>
 class IBLEnvironment {
 public:
+	// 定数バッファ（paramsCB_）を、GPU が使い終わってから放す（キューブ・BRDF の絵は、それぞれのデストラクタで同じことをする）
+	~IBLEnvironment();
+
 	/// <summary>
-	/// 静的環境マップ 
+	/// 静的環境マップ
 	/// </summary>
 	/// <param name="handle">テクスチャハンドル</param>
 	void MakeFromHDR(uint32_t handle);

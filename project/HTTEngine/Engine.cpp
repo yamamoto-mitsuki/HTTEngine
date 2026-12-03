@@ -28,6 +28,7 @@
 // Particle
 #include "HTTEngine/Particle/ParticleManager.h"
 // Graphics
+#include "HTTEngine/Graphics/GPU/DirectXCommon.h"
 #include "HTTEngine/Graphics/GPU/UploadContext.h"
 #include "HTTEngine/Graphics/IBL/IBLBaker.h"
 #include "HTTEngine/Graphics/Animation/AnimationManager.h"
@@ -183,9 +184,9 @@ void Engine::EndFrame() {
 
 	// Renderの処理時間を計測（CPU時間）
 	auto renderStart = std::chrono::high_resolution_clock::now();
-	// GPU時間での測定を開始
-	GPUProfiler::BeginFrame();
 #endif
+	// GPU時間での測定を開始（今の枠を選ぶので、Release でも呼ぶ）
+	GPUProfiler::BeginFrame();
 
 	// Render
 	instance_->windowManager_.PreRenderAll();
@@ -206,6 +207,8 @@ void Engine::EndFrame() {
 // 終了処理
 //=============================================================================
 void Engine::Finalize() {
+	// 最後のフレームは、まだ GPU で動いているかもしれない。GPU の物を使う物（Profiler・PSO・SceneRenderer など）を消す前に、全部待つ
+	DirectXCommon::WaitForGPU();
 	EngineSystems::ReleaseScripts(); // 動いている Script を、ほかの物を片付ける前に片付ける
 	CollisionProfiler::Release();
 	GPUProfiler::Release();

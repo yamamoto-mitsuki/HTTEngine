@@ -323,32 +323,28 @@ void WindowManager::PostRenderAll() {
 #endif
 
 	RenderQueue::Clear(); // PrimitiveRendererリクエストをクリア
-	RenderContext::ResetFrame();     // GPU用データの書き込み位置を先頭に戻す
-	SceneRenderer::ResetViewIndex(); // カメラのリングバッファ参照位置リセット
 
 	// プロジェクト側で追加した後処理を実行
 	for (const auto& cb : framEndCallbacks_) {
 		cb.func();
 	}
 
-	// 全ウィンドウのコマンドリストがコマンドキューに投げられた後、ここで待つ
-	DirectXCommon::WaitForGPU();
-	// GPUがもう読まないと確かになったので、このフレームに返してもらったSRVスロットを配り直せるようにする
-	DirectXCommon::RecycleFreedSRVSlots();
+	// ===== 次の枠へ進む（GPU の終わりは待たない）=====
+	// 待つのは、次の枠を前に使ったフレームが GPU で終わるまでだけ。終わったら、その枠のアロケータ・コマンドリストを Reset し、
+	// その枠の間に返してもらった SRV スロット・遅らせていた GPU の物を片付ける
+	DirectXCommon::MoveToNextFrame();
 	// デバイスが削除されていないかチェック
 	DirectXCommon::CheckDeviceRemoved();
+	// GPU用データの書き込み先を、新しい枠の置き場に切り替えて先頭に戻す（その枠を GPU が読み終わった後でないと書けない）
+	RenderContext::ResetFrame();
 
-	// コマンドアロケータ、コマンドリストをリセット
-	DirectXCommon::GetCommandAllocator()->Reset();
-	DirectXCommon::GetCommandList()->Reset(DirectXCommon::GetCommandAllocator(), nullptr);
-
-	// ウィンドウのサイズ処理
+	// ウィンドウのサイズ処理（スワップチェーンを作り直すので、Resize の中で GPU を全部待つ）
 	for (WindowSet& w : windows_) {
 		if (w.window->GetPendingResize()) {
 			int width = w.window->GetPendingWidth();
 			int height = w.window->GetPendingHeight();
 			w.window->ClearPendingResize();
-			w.renderer->Resize(width, height, false);
+			w.renderer->Resize(width, height);
 		}
 	}
 }

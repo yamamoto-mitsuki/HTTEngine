@@ -62,7 +62,7 @@ void ReportGPUStats() {
 	// CS で曲げた頂点のバッファの数（スキンのあるモデルを置いた数。Play / Stop を繰り返しても増え続けなければよい）
 	Profiler::Category(ProfCategory::GPU).Group("Stats").Value("Skin Buffers", static_cast<uint32_t>(SkinCache::GetBufferCount()));
 
-	// 1フレームにGPU用に書いたデータの量（RenderContextのFrameUploadBuffer）
+	// 1フレームにGPU用に書いたデータの量（RenderContextのFrameUploadBuffer。置き場は枠の数だけあり、右の数は1つ分の容量）
 	constexpr float kBytesToMB = 1.0f / (1024.0f * 1024.0f);
 	float uploadMB = static_cast<float>(RenderContext::GetLastFrameUploadBytes()) * kBytesToMB;
 	float uploadCapacityMB = static_cast<float>(RenderContext::GetFrameUploadCapacity()) * kBytesToMB;

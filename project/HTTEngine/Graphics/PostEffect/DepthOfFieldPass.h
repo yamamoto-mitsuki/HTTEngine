@@ -34,7 +34,6 @@ struct DepthOfFieldSettings {
 /// </summary>
 class DepthOfFieldPass {
 public:
-	static constexpr uint32_t kMaxPassPerFrame = 8; // 1フレームに通るビューの上限（Game と Scene で2回通る）
 	static constexpr float kMaxBlurLimit = 32.0f;   // ぼけの半径の上限（ピクセル。大きいほど重くなる）
 
 	void Initialize(uint32_t width, uint32_t height);
@@ -49,11 +48,6 @@ public:
 	/// 今バインドされている描画先へ、元の絵とぼかした絵を混ぜて描く（Record の後）
 	/// </summary>
 	void Composite(float width, float height);
-
-	/// <summary>
-	/// フレーム末に定数バッファの参照位置を戻す
-	/// </summary>
-	void ResetSlot() { slot_ = 0; }
 
 private:
 	// シェーダーの DofParam と同じ並びにすること
@@ -78,7 +72,6 @@ private:
 		float padding[2] = {};       // 16 バイトの区切りにそろえる
 	};
 	static_assert(sizeof(Param) == 80, "シェーダーの DofParam（16 バイト × 5）と大きさをそろえる");
-	static constexpr uint32_t kSlotSize = 256;
 
 	void CreateRootSignature();
 	void CreatePSO();
@@ -91,9 +84,6 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> compositePSO_;
 	std::unique_ptr<ComputeTexture> half_; // 半分の大きさの色（RGB）＋ぼけの大きさ（A。マイナスが手前）
 	std::unique_ptr<ComputeTexture> blur_; // ぼかした色（RGB）＋手前のぼけのはみ出し（A）
-	Microsoft::WRL::ComPtr<ID3D12Resource> cb_;
-	uint8_t* cbMapped_ = nullptr;
-	uint32_t slot_ = 0;
 	D3D12_GPU_VIRTUAL_ADDRESS currentCB_ = 0; // Record で書いた定数バッファ（Composite でも同じ物を使う）
 	RenderTexture* scene_ = nullptr;          // Record で読んだ絵（Composite の後に、読む状態から戻す）
 };

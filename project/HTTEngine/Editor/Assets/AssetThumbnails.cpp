@@ -157,13 +157,13 @@ bool Create(const std::string& path, Thumbnail& thumbnail) {
 }
 
 // SRV のスロットを返して、GPU の絵を捨てる
-// 捨てるのは「このフレームにまだ描いていない物」だけなので、前のフレームの描画は（フレームの終わりに GPU を待っているので）終わっている
+// 前のフレームの ImGui の描画がまだ GPU で動いているかもしれないので、スロットも絵も、GPU が使い終わってから片付く
 void Free(Thumbnail& thumbnail) {
 	if (thumbnail.srvSlot != 0) {
-		DirectXCommon::FreeSRVSlot(thumbnail.srvSlot); // スロットは、このフレームの GPU を待った後から配り直される
+		DirectXCommon::FreeSRVSlot(thumbnail.srvSlot); // スロットは、GPU が使い終わった後（MoveToNextFrame）から配り直される
 		thumbnail.srvSlot = 0;
 	}
-	thumbnail.resource.Reset();
+	DirectXCommon::DeferRelease(std::move(thumbnail.resource));
 }
 
 // 覚えている数が上限なら、いちばん長く描いていない物を1つ捨てる

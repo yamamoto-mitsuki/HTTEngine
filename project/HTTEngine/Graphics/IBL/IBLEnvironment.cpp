@@ -36,3 +36,9 @@ void IBLEnvironment::MakeFromHDR(uint32_t handle) {
 	paramsCB_->Unmap(0, nullptr);
 	paramsAddress_ = paramsCB_->GetGPUVirtualAddress();
 }
+
+//=============================================================================
+// 破棄
+//=============================================================================
+// シーンを変えたとき、前のシーンの環境ごと消える。前のフレームのコマンドがまだ GPU でこの定数を読んでいるかもしれない
+IBLEnvironment::~IBLEnvironment() { DirectXCommon::DeferRelease(std::move(paramsCB_)); }

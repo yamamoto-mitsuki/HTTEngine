@@ -51,8 +51,9 @@ public:
 
 	/// <summary>
 	/// ウィンドウサイズ変更時の描画位置調整
+	/// <para>スワップチェーンの絵を作り直すので、中で GPU を全部待つ（どの枠のコマンドも、まだ前の絵を使っているかもしれない）</para>
 	/// </summary>
-	void Resize(int width, int height, bool needWait = true);
+	void Resize(int width, int height);
 
 	// ゲッター
 	IDXGISwapChain4* GetSwapChain() const { return swapChain_.Get(); }

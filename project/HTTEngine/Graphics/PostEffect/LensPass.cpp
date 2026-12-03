@@ -1,9 +1,8 @@
 #include "LensPass.h"
-#include <cstring>
 #include "HTTEngine/Diagnostics/HTTAssert.h"
 #include "HTTEngine/Diagnostics/LogManager.h"
 #include "HTTEngine/Graphics/GPU/DirectXCommon.h"
-#include "HTTEngine/Graphics/GPU/GpuResources.h"
+#include "HTTEngine/Graphics/Renderer/RenderContext.h"
 #include "HTTEngine/Graphics/Pipeline/ShaderPackageLoader.h"
 
 using namespace Microsoft::WRL;
@@ -12,11 +11,6 @@ using namespace Microsoft::WRL;
 // 初期化
 //=============================================================================
 void LensPass::Initialize() {
-	// ビューごとに別スロットへ書く。コマンドの実行はフレーム末なので、
-	// 1つのバッファを使い回すと後のビューの値で上書きされてしまう
-	cb_ = GpuResources::CreateMappedUploadBuffer(kSlotSize * kMaxPassPerFrame, reinterpret_cast<void**>(&cbMapped_));
-	cb_->SetName(L"LensCB");
-
 	CreateRootSignature();
 	CreatePSO();
 	LogManager::Log("Initialized");
@@ -65,7 +59,6 @@ void LensPass::CreatePSO() {
 // 描画（描画先は呼び出し側が設定済み）
 //=============================================================================
 void LensPass::Render(RenderTexture& source, const ViewRect& rect, bool useLens, bool useColorAdjust) {
-	HTT_ASSERT_MSG(slot_ < kMaxPassPerFrame, "1フレームのレンズパス数が上限を超えました");
 	auto* cmdList = DirectXCommon::GetCommandList();
 
 	// --- パラメータを作る。切ってあるときはレンズの値が全部0・彩度が1＝露出・トーンマップだけ掛けたコピーになる ---
@@ -91,9 +84,8 @@ void LensPass::Render(RenderTexture& source, const ViewRect& rect, bool useLens,
 	addRadialBlur = 0.0f;
 	addVignette = 0.0f;
 
-	size_t offset = slot_ * kSlotSize;
-	std::memcpy(cbMapped_ + offset, &param, sizeof(Param));
-	++slot_;
+	// ビューごとに、今の枠の置き場へ書く
+	const D3D12_GPU_VIRTUAL_ADDRESS paramCB = RenderContext::PushFrameConstant(param);
 
 	// --- ビューポートは描く四角に合わせる（黒帯がある画面では、ウィンドウの一部）---
 	D3D12_VIEWPORT viewport{rect.x, rect.y, rect.width, rect.height, 0.0f, 1.0f};
@@ -105,7 +97,7 @@ void LensPass::Render(RenderTexture& source, const ViewRect& rect, bool useLens,
 	const D3D12_GPU_DESCRIPTOR_HANDLE heapStart = DirectXCommon::BindSRVHeap(cmdList);
 	cmdList->SetGraphicsRootSignature(rsInfo_.rootSignature.Get());
 	cmdList->SetPipelineState(pso_.Get());
-	cmdList->SetGraphicsRootConstantBufferView(rsInfo_.slotOf.at(RootBind::Lens), cb_->GetGPUVirtualAddress() + offset);
+	cmdList->SetGraphicsRootConstantBufferView(rsInfo_.slotOf.at(RootBind::Lens), paramCB);
 	cmdList->SetGraphicsRootDescriptorTable(rsInfo_.slotOf.at(RootBind::BindlessTexture), heapStart);
 	cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 

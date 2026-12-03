@@ -1,5 +1,6 @@
 #include "HTTEngine/Graphics/Profiling/GPUProfiler.h"
 #include <algorithm>
+#include <format>
 #include "HTTEngine/Diagnostics/HTTAssert.h"
 #include "HTTEngine/Diagnostics/LogManager.h"
 #include "HTTEngine/Graphics/GPU/DirectXCommon.h"
@@ -18,17 +19,21 @@ void GPUProfiler::Initialize(UINT maxScopes) {
 
 	auto* device = DirectXCommon::GetDevice();
 	instance_->maxScopes_ = maxScopes; 
-	instance_->names_.resize(maxScopes);
-	// クエリヒープ
-	D3D12_QUERY_HEAP_DESC queryDesc{};
-	queryDesc.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
-	queryDesc.Count = maxScopes * 2;
-	device->CreateQueryHeap(&queryDesc, IID_PPV_ARGS(&instance_->queryHeap_));
-	instance_->queryHeap_->SetName(L"GPUProfiler_TimestampQueryHeap");
-	// ReadbackBuffer
-	instance_->readbackBuffer_ = GpuResources::CreateReadbackBuffer(maxScopes * 2 * sizeof(UINT64));
-	instance_->readbackBuffer_->SetName(L"GPUProfiler_ReadbackBuffer");
-	instance_->readbackBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&instance_->mappedTicks_));
+	// --- 枠ごとに、クエリヒープと読み戻しのバッファを作る（GPU がまだ書いている枠の tick を、CPU が読まないように）---
+	for (size_t i = 0; i < instance_->frames_.size(); ++i) {
+		FrameQueries& frame = instance_->frames_[i];
+		frame.names.resize(maxScopes);
+		// クエリヒープ
+		D3D12_QUERY_HEAP_DESC queryDesc{};
+		queryDesc.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
+		queryDesc.Count = maxScopes * 2;
+		device->CreateQueryHeap(&queryDesc, IID_PPV_ARGS(&frame.queryHeap));
+		frame.queryHeap->SetName(std::format(L"GPUProfiler_TimestampQueryHeap{}", i).c_str());
+		// ReadbackBuffer
+		frame.readbackBuffer = GpuResources::CreateReadbackBuffer(maxScopes * 2 * sizeof(UINT64));
+		frame.readbackBuffer->SetName(std::format(L"GPUProfiler_ReadbackBuffer{}", i).c_str());
+		frame.readbackBuffer->Map(0, nullptr, reinterpret_cast<void**>(&frame.mappedTicks));
+	}
 	// 換算係数（1秒あたりのtick数）
 	DirectXCommon::GetCommandQueue()->GetTimestampFrequency(&instance_->frequency_);
 	LogManager::Log("Initialized");
@@ -37,28 +42,30 @@ void GPUProfiler::Initialize(UINT maxScopes) {
 //=============================================================================
 // 解放
 //=============================================================================
-void GPUProfiler::Release() { 
-	instance_->queryHeap_.Reset();
-	instance_->readbackBuffer_.Reset();
-	instance_.reset();
-}
+// GPU がまだ書いているかもしれないので、Engine::Finalize の最初の WaitForGPU の後に呼ぶ
+void GPUProfiler::Release() { instance_.reset(); }
 
 //=============================================================================
 // フレームの最初に呼ぶ
 //=============================================================================
-void GPUProfiler::BeginFrame() { instance_->scopeCount_ = 0; }
+void GPUProfiler::BeginFrame() {
+	// 今の枠（その枠を前に使ったフレームの tick は、MoveToNextFrame の後の Readback で読み終わっている）
+	instance_->frameIndex_ = DirectXCommon::GetFrameIndex();
+	Current().scopeCount = 0;
+}
 
 //=============================================================================
 // 区間開始
 //=============================================================================
 uint32_t GPUProfiler::Begin(ID3D12GraphicsCommandList* cmd, const char* name) { 
-	uint32_t index = instance_->scopeCount_++; 
+	FrameQueries& frame = Current();
+	uint32_t index = frame.scopeCount++; 
 	if (index >= instance_->maxScopes_) {
 		return index;
 	}
-	instance_->names_[index] = name;
+	frame.names[index] = name;
 	// 開始tick
-	cmd->EndQuery(instance_->queryHeap_.Get(), D3D12_QUERY_TYPE_TIMESTAMP, index * 2);
+	cmd->EndQuery(frame.queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, index * 2);
 	return index;
 }
 
@@ -70,20 +77,21 @@ void GPUProfiler::End(ID3D12GraphicsCommandList* cmd, uint32_t scopeIndex) {
 		return;
 	}
 	// 終了tick
-	cmd->EndQuery(instance_->queryHeap_.Get(), D3D12_QUERY_TYPE_TIMESTAMP, scopeIndex * 2 + 1);
+	cmd->EndQuery(Current().queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, scopeIndex * 2 + 1);
 }
 
 //=============================================================================
 // 記録したtickを ReadbackBufferへコピー
 //=============================================================================
 void GPUProfiler::Resolve(ID3D12GraphicsCommandList* cmd) {
+	const FrameQueries& frame = Current();
 	// 早期リターン
-	if (instance_->scopeCount_ == 0) {
+	if (frame.scopeCount == 0) {
 		return;
 	}
-	UINT count = std::min(instance_->scopeCount_, instance_->maxScopes_) * 2;
-	// Queryヒープの内容をReadbackバッファへコピー
-	cmd->ResolveQueryData(instance_->queryHeap_.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 0, count, instance_->readbackBuffer_.Get(), 0);
+	UINT count = std::min(frame.scopeCount, instance_->maxScopes_) * 2;
+	// Queryヒープの内容を、この枠のReadbackバッファへコピー
+	cmd->ResolveQueryData(frame.queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 0, count, frame.readbackBuffer.Get(), 0);
 }
 
 //=============================================================================
@@ -91,16 +99,18 @@ void GPUProfiler::Resolve(ID3D12GraphicsCommandList* cmd) {
 //=============================================================================
 void GPUProfiler::Readback() {
 	instance_->results_.clear(); 
-	UINT count = std::min(instance_->scopeCount_, instance_->maxScopes_);
+	// MoveToNextFrame の後の今の枠は、GPU が終わった（待った）枠。中身は1つ前のフレームの tick
+	const FrameQueries& frame = instance_->frames_[DirectXCommon::GetFrameIndex()];
+	UINT count = std::min(frame.scopeCount, instance_->maxScopes_);
 	// 早期リターン
 	if (count == 0 || instance_->frequency_ == 0) {
 		return;
 	}
 	// 永続ポインタから読む
 	for (UINT i = 0; i < count; ++i) {
-		UINT64 begin = instance_->mappedTicks_[i * 2];
-		UINT64 end = instance_->mappedTicks_[i * 2 + 1];
+		UINT64 begin = frame.mappedTicks[i * 2];
+		UINT64 end = frame.mappedTicks[i * 2 + 1];
 		double ms = (end > begin) ? double(end - begin) * 1000.0 / double(instance_->frequency_) : 0.0;
-		instance_->results_.push_back({instance_->names_[i], ms});
+		instance_->results_.push_back({frame.names[i], ms});
 	}
 }

@@ -145,7 +145,7 @@ void ImGuiManager::Initialize(Win32Window* window) {
 	ImGui_ImplDX12_InitInfo initInfo;
 	initInfo.Device = DirectXCommon::GetDevice();
 	initInfo.CommandQueue = DirectXCommon::GetCommandQueue(); // 書き足したフォントの画像をGPUへ送るのに使う
-	initInfo.NumFramesInFlight = DirectXCommon::kSwapChainBufferCount;
+	initInfo.NumFramesInFlight = DirectXCommon::kFramesInFlight; // 頂点バッファを持ち回る数・消すテクスチャを待つフレーム数（枠の数と同じにする）
 	initInfo.RTVFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
 	initInfo.DSVFormat = DXGI_FORMAT_UNKNOWN;
 	initInfo.SrvDescriptorHeap = DirectXCommon::GetSRVDescriptorHeap();

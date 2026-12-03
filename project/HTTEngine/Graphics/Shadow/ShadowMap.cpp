@@ -36,7 +36,11 @@ ShadowMap::ShadowMap(uint32_t size) : size_(size) {
 }
 
 // ===== 破棄 =====
-ShadowMap::~ShadowMap() { DirectXCommon::FreeSRVSlot(srvSlot_); }
+// 深度の絵は、前のフレームのコマンドがまだ GPU で読み書きしているかもしれないので、遅らせて放す
+ShadowMap::~ShadowMap() {
+	DirectXCommon::FreeSRVSlot(srvSlot_);
+	DirectXCommon::DeferRelease(std::move(resource_));
+}
 
 
 //=============================================================================

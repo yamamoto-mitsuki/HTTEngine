@@ -43,3 +43,6 @@
 | 速く動く攻撃の当たりを `GetHits`（Collider の重なり）で見る | 1フレームで相手を飛び越えて、すり抜ける | `CollisionSystem::SweepSphere`（動いた跡で調べる） |
 | 線の点の列を Component に `std::vector` で持つ | `static_assert` で止まる（Undo・保存が壊れる） | Trail Component を付けて、点は `TrailSystem::AddPoint` |
 | `TrailSystem::GetPoints` の結果を持ったまま `AddPoint` する | 配列が動いて、持っていた方は壊れた所を指す | 要る点（最後の点など）を先に写してから `AddPoint` |
+| 実行中に消す・作り直すクラスで、GPU の物（`ComPtr<ID3D12Resource>` など）をそのまま放す（デストラクタ任せ・`Reset`・上書き） | 前のフレームのコマンドがまだ GPU で読んでいて、デバッグレイヤーの `OBJECT_DELETED_WHILE_STILL_IN_USE`・落ちる | 持ち主のデストラクタ・作り直す所で `DirectXCommon::DeferRelease(std::move(resource_))`（SRV スロットの `FreeSRVSlot` と同じ所） |
+| CPU が毎フレーム書く定数を、自分で作った Upload ヒープのバッファ（`CreateMappedUploadBuffer`）の同じ場所に書く | GPU が前のフレームの値を読む前に上書きされる（ちらつく・別のビューの値で描かれる） | `RenderContext::PushFrameConstant` / `PushFrameArray`（枠ごとの置き場に書く） |
+| `PushFrameConstant` / `PushFrameArray` が返した場所を覚えて、次のフレームにも使う | 同じ枠が回ってきたときに、別のデータで上書きされている | 毎フレーム書き直す（書いたフレームのコマンドの中でだけ使う） |

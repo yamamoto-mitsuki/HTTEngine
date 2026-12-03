@@ -3,20 +3,15 @@
 #include "HTTEngine/Diagnostics/LogManager.h"
 #include "HTTEngine/Diagnostics/HTTAssert.h"
 #include "HTTEngine/Graphics/GPU/DirectXCommon.h"
-#include "HTTEngine/Graphics/GPU/GpuResources.h"
 #include "HTTEngine/Graphics/Profiling/GPUScope.h"
 #include "HTTEngine/Graphics/RenderTarget/RenderTexture.h"
 #include "HTTEngine/Graphics/RenderTarget/RenderWindow.h"
 #include "HTTEngine/Graphics/Renderer/GameScreen.h"
+#include "HTTEngine/Graphics/Renderer/RenderContext.h"
 #include "HTTEngine/Graphics/Renderer/RenderQueue.h"
 #include "HTTEngine/Scene/Skybox.h"
 
 std::unique_ptr<SceneRenderer> SceneRenderer::instance_ = nullptr;
-namespace {
-static constexpr uint32_t kMaxViewsPerFrame = 4;
-static constexpr uint32_t kCameraSlots = 8;
-static constexpr uint32_t kCameraSlotSize = 256;
-} // namespace
 
 
 //=============================================================================
@@ -26,8 +21,6 @@ static constexpr uint32_t kCameraSlotSize = 256;
 void SceneRenderer::Initialize() {
 	HTT_ASSERT_MSG(instance_ == nullptr, "Initialize()が2回以上呼ばれています");
 	instance_ = std::make_unique<SceneRenderer>(ConstructorKey());
-	// GPUに送るカメラ構造体をMapして作成
-	instance_->cameraCB_ = GpuResources::CreateMappedUploadBuffer(kCameraSlotSize * kMaxViewsPerFrame, reinterpret_cast<void**>(&instance_->cameraCBMapped_));
 	// 天球生成。初期化はまだ
 	instance_->skybox_ = std::make_unique<Skybox>();
 	LogManager::Log("Initialized");
@@ -251,23 +244,21 @@ void SceneRenderer::RenderToWindow(const Camera* camera, RenderWindow* window, c
 }
 
 //=============================================================================
-// GPU転送用のカメラを更新
+// GPU転送用のカメラを書く
 //=============================================================================
-// ===== UploadCameraCB：% をやめて Assert =====
+// ビューごとに、今の枠の置き場へ書く（Scene ビュー・Game ビュー・影で別の場所になる）
 D3D12_GPU_VIRTUAL_ADDRESS SceneRenderer::UploadCameraCB(const Camera* camera) {
-	HTT_ASSERT_MSG(instance_->cameraSlot_ < kMaxViewsPerFrame, "1フレームのビュー数が kMaxViewsPerFrame を超えました");
-	uint32_t slot = instance_->cameraSlot_++;
-	auto* dst = reinterpret_cast<CameraData*>(instance_->cameraCBMapped_ + slot * kCameraSlotSize);
+	CameraData data{};
 	// --- 転送情報 ---
 	const Matrix4x4& v = camera->GetViewMatrix();
-	dst->viewProj = v * camera->GetProjectionMatrix();
-	dst->inverseViewProj = Inverse(dst->viewProj); // デカールが、深度からワールドの位置へ戻すのに使う
-	dst->worldPosition = camera->GetTranslation();
-	dst->right = {v.m[0][0], v.m[1][0], v.m[2][0]};
-	dst->up = {v.m[0][1], v.m[1][1], v.m[2][1]};
+	data.viewProj = v * camera->GetProjectionMatrix();
+	data.inverseViewProj = Inverse(data.viewProj); // デカールが、深度からワールドの位置へ戻すのに使う
+	data.worldPosition = camera->GetTranslation();
+	data.right = {v.m[0][0], v.m[1][0], v.m[2][0]};
+	data.up = {v.m[0][1], v.m[1][1], v.m[2][1]};
 	// 霧：切ってあるビュー（エディタの Scene ビュー）には「霧なし」（濃さの上限が 0）を送る
-	dst->fog = instance_->viewOptions_.fog ? instance_->fog_ : FogData{};
+	data.fog = instance_->viewOptions_.fog ? instance_->fog_ : FogData{};
 	// 環境光：どのビューにも同じ値（Scene ビューでも、ゲームと同じ明るさで見る）
-	dst->environment = instance_->environment_;
-	return instance_->cameraCB_->GetGPUVirtualAddress() + slot * kCameraSlotSize;
+	data.environment = instance_->environment_;
+	return RenderContext::PushFrameConstant(data);
 }

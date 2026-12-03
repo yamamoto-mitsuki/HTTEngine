@@ -1,15 +1,14 @@
 #include "DepthOfFieldPass.h"
 
 #include <algorithm>
-#include <cstring>
 
 #include "HTTEngine/Camera/Camera.h"
 #include "HTTEngine/Diagnostics/LogManager.h"
 #include "HTTEngine/Diagnostics/HTTAssert.h"
 #include "HTTEngine/Graphics/Compute/ComputePipeline.h"
 #include "HTTEngine/Graphics/GPU/DirectXCommon.h"
-#include "HTTEngine/Graphics/GPU/GpuResources.h"
 #include "HTTEngine/Graphics/Pipeline/PSOManager.h"
+#include "HTTEngine/Graphics/Renderer/RenderContext.h"
 #include "HTTEngine/Graphics/Pipeline/ShaderPackageLoader.h"
 
 using namespace Microsoft::WRL;
@@ -44,9 +43,6 @@ void DepthOfFieldPass::Initialize(uint32_t width, uint32_t height) {
 	// 色を足し込むので HDR（16bit の小数）にする。A にぼけの大きさ（マイナスもある）を入れる
 	half_ = std::make_unique<ComputeTexture>(halfWidth, halfHeight, DXGI_FORMAT_R16G16B16A16_FLOAT, L"DepthOfField_Half");
 	blur_ = std::make_unique<ComputeTexture>(halfWidth, halfHeight, DXGI_FORMAT_R16G16B16A16_FLOAT, L"DepthOfField_Blur");
-	// ビューごとに別スロットへ書く。コマンドの実行はフレーム末なので使い回すと壊れる
-	cb_ = GpuResources::CreateMappedUploadBuffer(kSlotSize * kMaxPassPerFrame, reinterpret_cast<void**>(&cbMapped_));
-	cb_->SetName(L"DepthOfFieldCB");
 
 	// CS は初めて使うときに作られるので、ここで作っておく（遊んでいる途中で、作る分だけ止まらないように）
 	PSOManager::GetComputePipeline(kDownsampleCS);
@@ -127,15 +123,10 @@ DepthOfFieldPass::Param DepthOfFieldPass::MakeParam(RenderTexture& scene, const 
 // ぼかした絵を作る
 //=============================================================================
 void DepthOfFieldPass::Record(RenderTexture& scene, const Camera& camera, const DepthOfFieldSettings& settings) {
-	HTT_ASSERT_MSG(slot_ < kMaxPassPerFrame, "1フレームの被写界深度のパス数が上限を超えました");
 	auto* cmdList = DirectXCommon::GetCommandList();
 
-	// --- 定数（CS 2本と合成の PS で、同じ物を見る）---
-	const Param param = MakeParam(scene, camera, settings);
-	const size_t offset = slot_ * kSlotSize;
-	std::memcpy(cbMapped_ + offset, &param, sizeof(Param));
-	++slot_;
-	currentCB_ = cb_->GetGPUVirtualAddress() + offset;
+	// --- 定数（CS 2本と合成の PS で、同じ物を見る）。ビューごとに、今の枠の置き場へ書く ---
+	currentCB_ = RenderContext::PushFrameConstant(MakeParam(scene, camera, settings));
 
 	// --- 元の絵の色と深度を、CS からも読める状態にする（Composite の最後に戻す）---
 	scene_ = &scene;

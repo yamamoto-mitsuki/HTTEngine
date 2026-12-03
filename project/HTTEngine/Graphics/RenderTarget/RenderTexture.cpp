@@ -53,11 +53,15 @@ RenderTexture::RenderTexture(uint32_t width, uint32_t height, RenderTextureForma
 
 // ===== デストラクタ =====
 // SRVスロットを返す（返さないと、作り直すたびに空きが減り続け、256個を使い切ったところで止まる）
+// 絵（色・深度）は、前のフレームのコマンドがまだ GPU で読み書きしているかもしれないので、遅らせて放す
+// （RTV・DSV のヒープは、コマンドを積むときに中身が写されるので GPU は読まない。すぐ放してよい）
 RenderTexture::~RenderTexture() {
 	DirectXCommon::FreeSRVSlot(srvSlot_);
 	if (isDepthReadable_) {
 		DirectXCommon::FreeSRVSlot(depthSrvSlot_);
 	}
+	DirectXCommon::DeferRelease(std::move(resource_));
+	DirectXCommon::DeferRelease(std::move(depthResource_));
 }
 
 

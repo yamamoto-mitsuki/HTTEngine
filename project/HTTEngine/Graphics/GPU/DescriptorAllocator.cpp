@@ -36,26 +36,16 @@ uint32_t DescriptorAllocator::Allocate() {
 }
 
 // ===== 返す =====
-// すぐには配り直さず、フレームの終わり（GPUを待った後）まで取っておく
+// GPU がもう読まない番号だけが来る（待つのは DirectXCommon::FreeSRVSlot）ので、すぐに配れる列へ戻す
 void DescriptorAllocator::Free(uint32_t slot) {
 	// 取っておいた番号は、ここからは配っていない
-	if (slot < reservedCount_) {
+	if (IsReserved(slot)) {
 		return;
 	}
 	HTT_ASSERT_MSG(slot < next_, "配っていないスロットが返されました");
 	// 同じ番号を2回返すと、別々の2つに同じ番号が配られてしまう
-	const auto contains = [slot](const std::vector<uint32_t>& slots) { return std::find(slots.begin(), slots.end(), slot) != slots.end(); };
-	HTT_ASSERT_MSG(!contains(free_) && !contains(pendingFree_), "同じスロットが2回返されました");
-	// このフレームのコマンドリストが、まだこの番号を読むかもしれない。
-	// すぐに配り直して別のテクスチャのSRVで上書きすると、GPUが実行するときには別の絵を読んでしまう
-	pendingFree_.push_back(slot);
-}
-
-// ===== 返してもらった番号を、また配れるようにする =====
-// フレームの終わりに WaitForGPU した後に呼ぶ（このフレームのコマンドは、もう全部終わっている）
-void DescriptorAllocator::RecycleFreed() {
-	free_.insert(free_.end(), pendingFree_.begin(), pendingFree_.end());
-	pendingFree_.clear();
+	HTT_ASSERT_MSG(std::find(free_.begin(), free_.end(), slot) == free_.end(), "同じスロットが2回返されました");
+	free_.push_back(slot);
 }
 
 //=============================================================================
@@ -64,6 +54,5 @@ void DescriptorAllocator::RecycleFreed() {
 uint32_t DescriptorAllocator::GetUsedCount() const {
 	// 配った数（reservedCount_番〜next_-1番）から、返してもらった数を引く
 	const uint32_t issued = next_ - reservedCount_;
-	const size_t returned = free_.size() + pendingFree_.size();
-	return issued - static_cast<uint32_t>(returned);
+	return issued - static_cast<uint32_t>(free_.size());
 }

@@ -1,11 +1,14 @@
 #pragma once
 #include <span>
+#include <array>
 #include <memory>
 #include <cstdint>
+#include <optional>
 
 #include <d3d12.h>
 #include <wrl.h>
 
+#include "HTTEngine/Graphics/GPU/DirectXCommon.h"
 #include "HTTEngine/Graphics/GPU/FrameUploadBuffer.h"
 #include "HTTEngine/Graphics/Renderer/DrawRequest.h"
 
@@ -16,6 +19,7 @@ class RenderWindow;
 /// <summary>
 /// 描画1回分のデータをGPU用のバッファに書き、DrawCallを発行するだけの実行層
 /// <para>状態切替（RootSignature/PSO）はRenderQueueの仕事</para>
+/// <para>CPU が毎フレーム書く GPU 用のデータは、全部ここ（今の枠の FrameUploadBuffer）に書く。置き場は枠の数だけあり、GPU が読んでいる枠には書かない</para>
 /// </summary>
 class RenderContext {
 public:
@@ -27,7 +31,7 @@ public:
 	};
 	explicit RenderContext(ConstructorKey) {} // 鍵を受け取るコンストラクタ
 
-	// 1フレームに書けるGPU用データの合計（頂点・インデックス・定数・パーティクルの合計）
+	// 1フレームに書けるGPU用データの合計（頂点・インデックス・定数・パーティクルの合計）。置き場は枠の数だけあるので、確保する量はこの kFramesInFlight 倍
 	static constexpr size_t kFrameUploadBytes = 64 * 1024 * 1024;
 
 	RenderContext(const RenderContext&) = delete;
@@ -87,39 +91,49 @@ public:
 	static void LogFaultResource(D3D12_GPU_VIRTUAL_ADDRESS faultVA);
 
 	/// <summary>
-	/// このフレームのGPU用データの書き込み位置を先頭に戻す。フレームの終わりに1回呼ぶ
+	/// GPU用データの書き込み先を、今の枠（DirectXCommon::GetFrameIndex）の置き場に切り替えて、先頭に戻す
+	/// <para>フレームの終わりに1回、DirectXCommon::MoveToNextFrame の後に呼ぶ（その枠を GPU が読み終わってからでないと書けない）</para>
 	/// </summary>
 	static void ResetFrame();
 
 	/// <summary>
-	/// このフレームのライトを書き込む。全描画で同じ場所を結ぶ
+	/// このフレームのライトを覚える。GPU用の置き場には最初に描くときに1回だけ書き、全描画で同じ場所を結ぶ
+	/// <para>呼ばれなかったフレームは、最後に渡された値を使う</para>
 	/// </summary>
 	static void SetFrameLights(const DirectionalLightData& directionalLight, const PointLightListData& pointLights, const SpotLightListData& spotLights);
 
 	/// <summary>
 	/// このフレームだけ使う配列（スキンの行列パレットなど）を、GPU用のバッファに書いて場所を返す
-	/// <para>フレームの終わり（ResetFrame）まで使える。DrawMesh以外からも書けるように出している</para>
+	/// <para>このフレームのコマンドの中でだけ使う。次のフレームに持ち越さない（同じ枠が回ってきたときに上書きされる）</para>
 	/// </summary>
 	template<class T> 
 	static D3D12_GPU_VIRTUAL_ADDRESS PushFrameArray(const T* data, size_t count) { 
-		return instance_->frameUploadBuffer_.PushArray(data, count).gpuAddress;
+		return CurrentUpload().PushArray(data, count).gpuAddress;
 	}
 
 	/// <summary>
 	/// このフレームだけ使う定数を、GPU用のバッファに書いて場所を返す（256バイトの倍数にそろう）
+	/// <para>カメラ・ポストエフェクトのパスなど、CPU が毎フレーム書く定数は全部これを使う（自分で Upload ヒープのバッファを持たない）</para>
 	/// </summary>
 	template<class T> 
-	static D3D12_GPU_VIRTUAL_ADDRESS PushFrameConstant(const T& data) { return instance_->frameUploadBuffer_.PushConstant(data); }
+	static D3D12_GPU_VIRTUAL_ADDRESS PushFrameConstant(const T& data) { return CurrentUpload().PushConstant(data); }
 
 
 	// 前のフレームでGPU用に書いたデータの量（バイト）。Profiler用
-	static size_t GetLastFrameUploadBytes() { return instance_->frameUploadBuffer_.GetLastFrameUsedBytes(); }
-	// 1フレームに書ける量（バイト）
-	static size_t GetFrameUploadCapacity() { return instance_->frameUploadBuffer_.GetCapacity(); }
+	static size_t GetLastFrameUploadBytes() { return instance_->lastFrameUploadBytes_; }
+	// 1フレームに書ける量（バイト。置き場1つ分）
+	static size_t GetFrameUploadCapacity() { return CurrentUpload().GetCapacity(); }
 
 
 private:
 	~RenderContext() = default;
+
+	// このフレームのライトを書いた場所
+	struct FrameLightAddresses {
+		D3D12_GPU_VIRTUAL_ADDRESS directional = 0;
+		D3D12_GPU_VIRTUAL_ADDRESS pointLights = 0;
+		D3D12_GPU_VIRTUAL_ADDRESS spotLights = 0;
+	};
 
 	// シングルトン
 	friend struct std::default_delete<RenderContext>;
@@ -127,20 +141,25 @@ private:
 
 	void InitInternal();
 
+	// 今の枠の置き場
+	static FrameUploadBuffer& CurrentUpload() { return instance_->frameUploadBuffers_[instance_->frameIndex_]; }
+	// このフレームのライトの場所（まだ書いていなければ、今の枠の置き場に書く）
+	static const FrameLightAddresses& GetFrameLightAddresses();
+
 	// --- パーティクル用の共通Quad（最初に1回だけ書く） ---
 	Microsoft::WRL::ComPtr<ID3D12Resource> particleQuadVB_ = nullptr;
 	Microsoft::WRL::ComPtr<ID3D12Resource> particleQuadIB_ = nullptr;
 	D3D12_VERTEX_BUFFER_VIEW particleQuadVBV_{};
 	D3D12_INDEX_BUFFER_VIEW particleQuadIBV_{};
 
-	// --- 描画ごとに増えるデータ（定数・頂点・インデックス・パーティクル）。全部ここに先頭から詰めて書く ---
-	FrameUploadBuffer frameUploadBuffer_;
+	// --- 描画ごとに増えるデータ（定数・頂点・インデックス・パーティクル）。枠ごとに1つ持ち、今の枠の物に先頭から詰めて書く ---
+	std::array<FrameUploadBuffer, DirectXCommon::kFramesInFlight> frameUploadBuffers_;
+	uint32_t frameIndex_ = 0;         // 今書いている枠（ResetFrame で DirectXCommon の枠に合わせる）
+	size_t lastFrameUploadBytes_ = 0; // 前のフレームで書いた量（Profiler 用）
 
-	// --- ライト（1フレームに1個。全描画で共有する） ---
-	Microsoft::WRL::ComPtr<ID3D12Resource> frameDirectionalLightBuffer_ = nullptr;
-	Microsoft::WRL::ComPtr<ID3D12Resource> framePointLightsBuffer_ = nullptr;
-	Microsoft::WRL::ComPtr<ID3D12Resource> frameSpotLightsBuffer_ = nullptr;
-	DirectionalLightData* frameDirectionalLightMappedPtr_ = nullptr;
-	PointLightListData* framePointLightsMappedPtr_ = nullptr;
-	SpotLightListData* frameSpotLightsMappedPtr_ = nullptr;
+	// --- ライト（1フレームに1回、今の枠の置き場に書く。全描画で同じ場所を結ぶ） ---
+	DirectionalLightData directionalLight_{}; // 最後に SetFrameLights で渡された値（最初は白・真下・強さ1）
+	PointLightListData pointLights_{};        // 同じ（最初はポイントライト0個）
+	SpotLightListData spotLights_{};          // 同じ（最初はスポットライト0個）
+	std::optional<FrameLightAddresses> frameLightAddresses_; // このフレームで書いた場所（まだ書いていなければ空）
 };

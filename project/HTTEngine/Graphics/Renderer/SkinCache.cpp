@@ -1,6 +1,7 @@
 #include "SkinCache.h"
 
 #include <format>
+#include <utility>
 
 #include <externals/DirectXTex/d3dx12.h>
 
@@ -79,7 +80,9 @@ D3D12_VERTEX_BUFFER_VIEW SkinCache::Request(Handle<Entity> entity, uint32_t mesh
 //=============================================================================
 // 出力バッファを作る
 //=============================================================================
-void SkinCache::CreateOutput(Output& output, uint32_t vertexCount) { 
+void SkinCache::CreateOutput(Output& output, uint32_t vertexCount) {
+	// 作り直すとき、前のバッファは前のフレームの GPU がまだ読んでいるかもしれないので、遅らせて放す（初めてなら空なので何もしない）
+	DirectXCommon::DeferRelease(std::move(output.buffer));
 	const size_t size = sizeof(Vertex3dData) * vertexCount;
 	// CS が書く（UAV）ので ALLOW_UNORDERED_ACCESS。描くときは同じバッファを頂点バッファとして読む
 	output.buffer = GpuResources::CreateDefaultBuffer(size, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
@@ -100,7 +103,15 @@ void SkinCache::Dispatch(ID3D12GraphicsCommandList* cmdList) {
 
 	// ===== 1. このフレームにRequestされなかった出力を捨てる =====
 	// 消えた・無効にしたEntity、シーンの切り替え、Stopなど描かれなくなった物
-	std::erase_if(self.outputs_, [&](const auto& pair) { return pair.second.lastRequestedFrame != self.frame_; });
+	// 前のフレームのコマンドが、まだ GPU でこのバッファを読んでいるかもしれないので、すぐには放さず DeferRelease に渡す
+	for (auto it = self.outputs_.begin(); it != self.outputs_.end();) {
+		if (it->second.lastRequestedFrame == self.frame_) {
+			++it;
+			continue;
+		}
+		DirectXCommon::DeferRelease(std::move(it->second.buffer));
+		it = self.outputs_.erase(it); // erase は消した次の要素を返す
+	}
 
 	// ===== 2. 仕事ががあれば、まとめて曲げる =====
 	if (!self.jobs_.empty()) {

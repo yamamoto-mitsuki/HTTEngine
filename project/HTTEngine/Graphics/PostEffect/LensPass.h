@@ -23,9 +23,6 @@ enum class ToneMapMode {
 /// </summary>
 class LensPass {
 public:
-	// 1フレームに描くビュー数の上限（Game と Scene で2回通る）
-	static constexpr uint32_t kMaxPassPerFrame = 8;
-
 	// --- 露出・トーンマップ（GlobalVariables から入る。レンズを切っていても、いつも掛ける）---
 	ToneMapMode toneMap = ToneMapMode::None; // 曲線（None なら今までの見た目）
 	float kExposure = 1.0f;                  // 露出：トーンマップの前に掛ける倍率（2 で1段明るい・0.5 で1段暗い。ブルームの光り方は変わらない）
@@ -63,11 +60,6 @@ public:
 	/// <param name="useColorAdjust">false なら色の調整（彩度）を掛けない。露出・トーンマップはどちらでも掛ける</param>
 	void Render(RenderTexture& source, const ViewRect& rect, bool useLens, bool useColorAdjust);
 
-	/// <summary>
-	/// フレーム末にスロットを戻す
-	/// </summary>
-	void ResetSlot() { slot_ = 0; }
-
 private:
 	// シェーダーの LensParam と同じ並びにすること
 	struct Param {
@@ -86,14 +78,10 @@ private:
 		uint32_t dither = 1;                      // 1 なら画面へ書く前に粒を足す
 	};
 	static_assert(sizeof(Param) == 56, "シェーダーの LensParam（16 バイト × 3 ＋ 8 バイト）と大きさをそろえる");
-	static constexpr uint32_t kSlotSize = 256;
 
 	void CreateRootSignature();
 	void CreatePSO();
 
 	RootSignatureInfo rsInfo_{};
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> pso_;
-	Microsoft::WRL::ComPtr<ID3D12Resource> cb_;
-	uint8_t* cbMapped_ = nullptr;
-	uint32_t slot_ = 0;
 };

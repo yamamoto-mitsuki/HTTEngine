@@ -13,7 +13,7 @@
 /// <summary>
 /// 1フレームだけ使うGPU用のデータ（定数・頂点・インデックスなど）を、1つのUploadバッファに先頭から詰めて書く
 /// <para>書き込み位置は offset_ の1つだけ。型ごとにカウンタを持たないので、場所がぶつからない</para>
-/// <para>フレームの終わりに Reset で先頭に戻す（GPUの処理が終わるのを待ってから次のフレームを書く前提）</para>
+/// <para>GPU が読み終わるまで同じ場所に書けないので、RenderContext が枠（DirectXCommon::kFramesInFlight）の数だけ持ち、順番に使う</para>
 /// </summary>
 class FrameUploadBuffer {
 public:
@@ -80,14 +80,12 @@ public:
 	}
 
 	/// <summary>
-	/// 書き込み位置を先頭に戻す。フレームの終わりに1回呼ぶ
+	/// 書き込み位置を先頭に戻す。この置き場を前に使ったフレームの GPU の処理が終わってから呼ぶ（RenderContext::ResetFrame）
 	/// </summary>
 	void Reset();
 
 	// 今のフレームで使っているバイト数
 	size_t GetUsedBytes() const { return offset_; }
-	// 前のフレームで使ったバイト数（Resetの直前の値。Profiler用）
-	size_t GetLastFrameUsedBytes() const { return lastFrameUsedBytes_; }
 	// 容量
 	size_t GetCapacity() const { return capacity_; }
 	// GPUページフォルトの調査用
@@ -105,5 +103,4 @@ private:
 	D3D12_GPU_VIRTUAL_ADDRESS gpuBase_ = 0; // GPUから見た先頭
 	size_t capacity_ = 0;                   // 容量（バイト）
 	size_t offset_ = 0;                     // 次に書き込む位置（バイト）。書き込み位置はこれ1つだけ
-	size_t lastFrameUsedBytes_ = 0;         // 前のフレームで使ったバイト数
 };

@@ -39,11 +39,13 @@ RenderTextureCube::RenderTextureCube(uint32_t size, RenderTextureFormat format, 
 
 // ===== デストラクタ =====
 // SRVスロットを返す。ImGuiで面を見せるために作ったスロット（6つ）も返す
+// 絵は、前のフレームのコマンドがまだ GPU で読んでいるかもしれないので、遅らせて放す
 RenderTextureCube::~RenderTextureCube() {
 	DirectXCommon::FreeSRVSlot(srvSlot_);
 	for (uint32_t slot : faceSrvSlots_) {
 		DirectXCommon::FreeSRVSlot(slot);
 	}
+	DirectXCommon::DeferRelease(std::move(resource_));
 }
 
 

@@ -1,10 +1,12 @@
 #include "HTTEngine/Graphics/GPU/DirectXCommon.h"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <format>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include <externals/DirectXTex/d3dx12.h>
 
@@ -74,6 +76,8 @@ void DirectXCommon::Initialize() {
 // Engine::Finalize()内でTextureManager等の解放が全て終わった後に呼ぶこと
 void DirectXCommon::Release() {
 	HTT_ASSERT_MSG(instance_ != nullptr, "DirectXCommon::Release()がInitialize()より先に呼ばれています");
+	// GPU を全部待つ（遅らせていた解放は、この後 instance_ と一緒に放す）
+	WaitForGPU();
 	// フェンス
 	CloseHandle(instance_->fenceEvent_);
 	instance_->fenceEvent_ = nullptr;
@@ -133,13 +137,15 @@ void DirectXCommon::CreateCommandObjects() {
 	CheckCreated(hr, "コマンドキューの生成に失敗しました");
 	commandQueue_->SetName(L"MainCommandQueue");
 
-	// --- コマンドアロケータ ---
-	hr = device_->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&commandAllocator_));
-	CheckCreated(hr, "コマンドアロケータを生成できませんでした");
-	commandAllocator_->SetName(L"MainCommandAllocator");
+	// --- コマンドアロケータ（枠ごとに1つ。GPU が読み終わるまで Reset できないので、読んでいる間は別の枠の物に積む）---
+	for (uint32_t i = 0; i < kFramesInFlight; ++i) {
+		hr = device_->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&frames_[i].commandAllocator));
+		CheckCreated(hr, "コマンドアロケータを生成できませんでした");
+		frames_[i].commandAllocator->SetName(std::format(L"MainCommandAllocator{}", i).c_str());
+	}
 
-	// --- コマンドリスト ---
-	hr = device_->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, commandAllocator_.Get(), nullptr, IID_PPV_ARGS(&commandList_));
+	// --- コマンドリスト（1つ。最初は 0 番の枠のアロケータに積む）---
+	hr = device_->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, frames_[frameIndex_].commandAllocator.Get(), nullptr, IID_PPV_ARGS(&commandList_));
 	CheckCreated(hr, "コマンドリストを生成できませんでした");
 	commandList_->SetName(L"MainCommandList");
 }
@@ -178,18 +184,25 @@ void DirectXCommon::CreateDescriptorObjects() {
 //=============================================================================
 // GPUの処理完了待ち
 //=============================================================================
+// ===== 全部待つ =====
 void DirectXCommon::WaitForGPU() {
 	HTT_ASSERT_MSG(instance_, "DirectXCommon::Initialize()を先に呼んでください");
-	// 目標値を一つ決める
-	instance_->fenceValue_++;
-	instance_->commandQueue_->Signal(instance_->fence_.Get(), instance_->fenceValue_);
+	DirectXCommon& self = *instance_;
+	// 目標値を一つ決めて、今までに積んだ全部のコマンドの後ろに置く
+	++self.fenceValue_;
+	self.commandQueue_->Signal(self.fence_.Get(), self.fenceValue_);
+	self.WaitForFenceValue(self.fenceValue_);
+}
 
-	if (instance_->fence_->GetCompletedValue() < instance_->fenceValue_) {
-		// イベントを設定
-		instance_->fence_->SetEventOnCompletion(instance_->fenceValue_, instance_->fenceEvent_);
-		// イベントを待つ
-		WaitForSingleObject(instance_->fenceEvent_, INFINITE);
+// ===== フェンスが value まで進むのを待つ =====
+void DirectXCommon::WaitForFenceValue(uint64_t value) {
+	// もう過ぎていれば待たない（GetCompletedValue：GPU が最後に通った Signal の値）
+	if (fence_->GetCompletedValue() >= value) {
+		return;
 	}
+	// value まで進んだらイベントが立つようにして、それを待つ
+	fence_->SetEventOnCompletion(value, fenceEvent_);
+	WaitForSingleObject(fenceEvent_, INFINITE);
 }
 
 //=============================================================================
@@ -205,9 +218,49 @@ void DirectXCommon::ExecuteAndWait() {
 	instance_->commandQueue_->ExecuteCommandLists(static_cast<UINT>(commandLists.size()), commandLists.data());
 	// 終わるまで待つ（待たずにResetすると、GPUが読んでいる途中のコマンドを消してしまう）
 	WaitForGPU();
-	// また積めるようにする
-	instance_->commandAllocator_->Reset();
-	commandList->Reset(instance_->commandAllocator_.Get(), nullptr);
+	// また積めるようにする（全部終わったので、今の枠のアロケータを空にしてよい）
+	ID3D12CommandAllocator* allocator = instance_->frames_[instance_->frameIndex_].commandAllocator.Get();
+	allocator->Reset();
+	commandList->Reset(allocator, nullptr);
+}
+
+
+//=============================================================================
+// フレームの枠
+//=============================================================================
+// ===== 次の枠へ進む =====
+void DirectXCommon::MoveToNextFrame() {
+	HTT_ASSERT_MSG(instance_, "DirectXCommon::Initialize()を先に呼んでください");
+	DirectXCommon& self = *instance_;
+
+	// --- このフレームの終わりの印（ここまでに積んだコマンドを GPU が終えたら、フェンスがこの値になる）---
+	++self.fenceValue_;
+	self.commandQueue_->Signal(self.fence_.Get(), self.fenceValue_);
+	self.frames_[self.frameIndex_].fenceValue = self.fenceValue_;
+
+	// --- 次の枠へ。その枠を前に使ったフレームが GPU で終わるまでだけ待つ（枠が1つなら、今のフレームを全部待つ）---
+	self.frameIndex_ = (self.frameIndex_ + 1) % kFramesInFlight;
+	FrameContext& frame = self.frames_[self.frameIndex_];
+	self.WaitForFenceValue(frame.fenceValue);
+
+	// --- その枠の後片付け（GPU はもう、その枠のコマンドも、その枠の間に放すと言われた物も使っていない）---
+	frame.deferredReleases.clear(); // 遅らせていた GPU の物を放す
+	for (uint32_t slot : frame.freedSrvSlots) {
+		self.srvAllocator_->Free(slot); // 返してもらった SRV スロットを、また配れるようにする
+	}
+	frame.freedSrvSlots.clear();
+	// コマンドを置く所を空にして、このアロケータに次のフレームのコマンドを積む
+	frame.commandAllocator->Reset();
+	self.commandList_->Reset(frame.commandAllocator.Get(), nullptr);
+}
+
+// ===== GPU が使い終わってから放す =====
+void DirectXCommon::DeferRelease(Microsoft::WRL::ComPtr<IUnknown> object) {
+	// 空なら何もしない。DirectXCommon が無い（終了の後で、GPU はもう止まっている）なら、object がここで消えて放される
+	if (instance_ == nullptr || object == nullptr) {
+		return;
+	}
+	instance_->frames_[instance_->frameIndex_].deferredReleases.push_back(std::move(object));
 }
 
 //=============================================================================
@@ -220,18 +273,22 @@ uint32_t DirectXCommon::AllocateSRVSlot() {
 }
 
 // ===== 返却 =====
+// 今の枠の列に入れておき、その枠のフェンスが過ぎたら（MoveToNextFrame）配り直す
 void DirectXCommon::FreeSRVSlot(uint32_t slot) {
 	// 終了のとき、DirectXCommonより後にRenderTextureが消えることがある（ヒープごと無いので、返す先も無い）
 	if (instance_ == nullptr) {
 		return;
 	}
-	instance_->srvAllocator_->Free(slot);
-}
-
-// ===== 返してもらったスロットを、また配れるようにする =====
-void DirectXCommon::RecycleFreedSRVSlots() {
-	HTT_ASSERT_MSG(instance_, "DirectXCommon::Initialize()を先に呼んでください");
-	instance_->srvAllocator_->RecycleFreed();
+	// 取っておいた番号（0番＝まだもらっていない・ImGui 用）は、配っていないので返す物も無い
+	if (instance_->srvAllocator_->IsReserved(slot)) {
+		return;
+	}
+	// 同じ番号を2回返すと、別々の2つに同じ番号が配られてしまう（GPU を待っている間の番号も見る）
+	// std::ranges::find：入れ物ごと渡して、同じ値を探す（無ければ end）
+	for (const FrameContext& frame : instance_->frames_) {
+		HTT_ASSERT_MSG(std::ranges::find(frame.freedSrvSlots, slot) == frame.freedSrvSlots.end(), "同じスロットが2回返されました");
+	}
+	instance_->frames_[instance_->frameIndex_].freedSrvSlots.push_back(slot);
 }
 
 // ===== 今使っている数 =====
@@ -345,9 +402,9 @@ ID3D12CommandQueue* DirectXCommon::GetCommandQueue() {
 	assert(instance_);
 	return instance_->commandQueue_.Get();
 }
-ID3D12CommandAllocator* DirectXCommon::GetCommandAllocator() {
+uint32_t DirectXCommon::GetFrameIndex() {
 	assert(instance_);
-	return instance_->commandAllocator_.Get();
+	return instance_->frameIndex_;
 }
 ID3D12GraphicsCommandList* DirectXCommon::GetCommandList() {
 	assert(instance_);

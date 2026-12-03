@@ -37,9 +37,11 @@ ComputeTexture::ComputeTexture(uint32_t width, uint32_t height, DXGI_FORMAT form
 
 // ===== 破棄 =====
 // スロットを返す（返さないと、作り直すたびにヒープの空きが減っていく）
+// 中身は、前のフレームのコマンドがまだ GPU で読み書きしているかもしれないので、遅らせて放す
 ComputeTexture::~ComputeTexture() {
 	DirectXCommon::FreeSRVSlot(srvSlot_);
 	DirectXCommon::FreeSRVSlot(uavSlot_);
+	DirectXCommon::DeferRelease(std::move(resource_));
 }
 
 //=============================================================================

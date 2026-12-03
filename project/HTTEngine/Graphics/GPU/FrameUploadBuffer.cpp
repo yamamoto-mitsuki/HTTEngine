@@ -51,9 +51,6 @@ FrameUploadBuffer::Allocation FrameUploadBuffer::Allocate(size_t size, size_t al
 
 
 //=============================================================================
-// フレームの終わり
+// 先頭に戻す
 //=============================================================================
-void FrameUploadBuffer::Reset() {
-	lastFrameUsedBytes_ = offset_; // 使った量を残してから戻す
-	offset_ = 0;
-}
+void FrameUploadBuffer::Reset() { offset_ = 0; }

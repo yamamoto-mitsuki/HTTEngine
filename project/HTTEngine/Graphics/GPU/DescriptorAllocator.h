@@ -10,7 +10,7 @@
 /// <summary>
 /// シェーダーから見えるディスクリプタヒープ（CBV・SRV・UAV 用）を1つ持ち、その番号（スロット）を配る・返してもらう
 /// <para>テクスチャ・RenderTexture など、SRVを置きたい物は、ここから番号をもらう</para>
-/// <para>返してもらった番号は、そのフレームのGPUの処理が終わってから（RecycleFreed の後に）配り直す</para>
+/// <para>番号を配るだけの係。GPU がまだ読んでいる番号を返さないように待つのは、DirectXCommon::FreeSRVSlot の仕事</para>
 /// </summary>
 class DescriptorAllocator {
 public:
@@ -32,18 +32,15 @@ public:
 	uint32_t Allocate();
 
 	/// <summary>
-	/// 番号を返す。すぐには配り直さず、RecycleFreed まで取っておく
+	/// 番号を返す。次の Allocate から、また配る
+	/// <para>GPU がもう読まないと確かなときだけ呼ぶ（DirectXCommon が、枠のフェンスが過ぎてから呼ぶ）</para>
 	/// <para>取っておいた番号（0番など、「まだもらっていない」の意味で使われる）を渡したときは何もしない</para>
 	/// </summary>
 	void Free(uint32_t slot);
 
-	/// <summary>
-	/// このフレームに返してもらった番号を、次から配れるようにする
-	/// <para>フレームの終わりに WaitForGPU した後に1回呼ぶ（GPUがもう読まないと確かなときだけ）</para>
-	/// </summary>
-	void RecycleFreed();
-
-	// 今配っている番号の数（取っておいた番号は数えない。Profilerの表示用）
+	// 取っておいた番号（配らない番号）か
+	bool IsReserved(uint32_t slot) const { return slot < reservedCount_; }
+	// 今配っている番号の数（取っておいた番号は数えない。返して GPU を待っている番号は、まだ使っている数に入る。Profilerの表示用）
 	uint32_t GetUsedCount() const;
 	// 配れる番号の最大数（取っておいた番号は数えない）
 	uint32_t GetCapacity() const { return capacity_ - reservedCount_; }
@@ -56,5 +53,4 @@ private:
 	uint32_t reservedCount_ = 0;                        // 先頭の配らない番号の数
 	uint32_t next_ = 0;                                 // まだ1回も配っていない番号の先頭
 	std::vector<uint32_t> free_;                        // 返してもらって、また配れる番号（Allocate はここから先に配る）
-	std::vector<uint32_t> pendingFree_;                 // このフレームに返してもらった番号（GPUを待った後で free_ へ移す）
 };

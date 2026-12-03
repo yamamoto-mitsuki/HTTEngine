@@ -180,15 +180,13 @@ void RenderWindow::ClearBars(const ViewRect& inner, float windowWidth, float win
 //=============================================================================
 // ウィンドウサイズ調整
 //=============================================================================
-void RenderWindow::Resize(int width, int height, bool needWait) {
+void RenderWindow::Resize(int width, int height) {
 	if (width == 0 || height == 0) {
 		return;
 	}
 
-	// 描画中の可能性があるためGPU完了を待つ
-	if (needWait) {
-		DirectXCommon::WaitForGPU();
-	}
+	// 描画中の可能性があるためGPU完了を待つ（GPU に出したまま待っていないフレームが、前の絵を使っている）
+	DirectXCommon::WaitForGPU();
 
 	// スワップチェーンリソース解放
 	swapChainResources_[0].Reset();

@@ -22,7 +22,6 @@ enum class BloomMode {
 class BloomPass {
 public:
 	static constexpr uint32_t kLevelCount = 4;       // 縮小の段数（Dual：1/2〜1/16、Kawase：1/4〜1/32）
-	static constexpr uint32_t kMaxPassPerFrame = 64; // 1フレームに積むパス数の上限（Kawase は1ビュー14パス。Scene・Game の2ビューで28）
 
 	// --- 調整項目 ---
 	BloomMode mode = BloomMode::Dual; // ぼかし方
@@ -46,11 +45,6 @@ public:
 	/// </summary>
 	void Composite(RenderTexture& scene, float width, float height);
 
-	/// <summary>
-	/// フレーム末に定数バッファの参照位置を戻す
-	/// </summary>
-	void ResetSlot() { slot_ = 0; }
-
 private:
 	// シェーダーの BloomParam と同じ並びにすること
 	struct Param {
@@ -66,7 +60,6 @@ private:
 		float levelWeights[kLevelCount] = {};    // 川瀬式の合成：段ごとの重み
 		uint32_t levelIndices[kLevelCount] = {}; // 川瀬式の合成：段の SRV スロット
 	};
-	static constexpr uint32_t kSlotSize = 256;
 
 	void CreateRootSignature();
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> CreatePSO(const char* psName);
@@ -86,7 +79,4 @@ private:
 	std::array<std::unique_ptr<RenderTexture>, kLevelCount> up_;
 	std::array<std::unique_ptr<RenderTexture>, kLevelCount> kawaseLevels_; // 川瀬式の段（1/4〜1/32。縮めた絵 → 縦にぼかした結果）
 	std::array<std::unique_ptr<RenderTexture>, kLevelCount> kawaseTemp_;   // 川瀬式の段ごとの作業用（横にぼかした結果）
-	Microsoft::WRL::ComPtr<ID3D12Resource> cb_;
-	uint8_t* cbMapped_ = nullptr;
-	uint32_t slot_ = 0;
 };

@@ -2,7 +2,7 @@
 #include "HTTEngine/Diagnostics/LogManager.h"
 #include "HTTEngine/Diagnostics/HTTAssert.h"
 #include "HTTEngine/Graphics/GPU/DirectXCommon.h"
-#include "HTTEngine/Graphics/GPU/GpuResources.h"
+#include "HTTEngine/Graphics/Renderer/RenderContext.h"
 #include "HTTEngine/Graphics/Pipeline/ShaderPackageLoader.h"
 
 using namespace Microsoft::WRL;
@@ -30,9 +30,6 @@ void BloomPass::Initialize(uint32_t width, uint32_t height) {
 		kawaseLevels_[i] = std::make_unique<RenderTexture>(w, h, RenderTextureFormat::HDR, false);
 		kawaseTemp_[i] = std::make_unique<RenderTexture>(w, h, RenderTextureFormat::HDR, false);
 	}
-	// パスごとに別スロットへ書く。コマンドの実行はフレーム末なので使い回すと壊れる
-	cb_ = GpuResources::CreateMappedUploadBuffer(kSlotSize * kMaxPassPerFrame, reinterpret_cast<void**>(&cbMapped_));
-	cb_->SetName(L"BloomCB");
 
 	CreateRootSignature();
 	brightPSO_ = CreatePSO("BloomBrightPS");
@@ -85,17 +82,14 @@ ComPtr<ID3D12PipelineState> BloomPass::CreatePSO(const char* psName) {
 // 1パス分のバインドと描画
 //=============================================================================
 void BloomPass::BindAndDraw(ID3D12PipelineState* pso, const Param& param) {
-	HTT_ASSERT_MSG(slot_ < kMaxPassPerFrame, "1フレームのブルームパス数が上限を超えました");
 	auto* cmdList = DirectXCommon::GetCommandList();
-
-	size_t offset = slot_ * kSlotSize;
-	std::memcpy(cbMapped_ + offset, &param, sizeof(Param));
-	++slot_;
+	// パスごとに、今の枠の置き場へ書く（コマンドの実行はフレームの後なので、同じ場所を使い回すと後のパスの値で上書きされる）
+	const D3D12_GPU_VIRTUAL_ADDRESS paramCB = RenderContext::PushFrameConstant(param);
 
 	const D3D12_GPU_DESCRIPTOR_HANDLE heapStart = DirectXCommon::BindSRVHeap(cmdList);
 	cmdList->SetGraphicsRootSignature(rsInfo_.rootSignature.Get());
 	cmdList->SetPipelineState(pso);
-	cmdList->SetGraphicsRootConstantBufferView(rsInfo_.slotOf.at(RootBind::Bloom), cb_->GetGPUVirtualAddress() + offset);
+	cmdList->SetGraphicsRootConstantBufferView(rsInfo_.slotOf.at(RootBind::Bloom), paramCB);
 	cmdList->SetGraphicsRootDescriptorTable(rsInfo_.slotOf.at(RootBind::BindlessTexture), heapStart);
 	cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	cmdList->DrawInstanced(3, 1, 0, 0); // フルスクリーン三角形

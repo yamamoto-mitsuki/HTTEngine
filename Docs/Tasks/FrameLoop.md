@@ -14,9 +14,9 @@
 |---|---|---|
 | 1 | RenderContextの書き込み位置を1つにまとめる（`FrameUploadBuffer`） | 完了（2026-09-18 実行して確認済み。60ライトで約1MB） |
 | 1a | `FrameUploadBuffer` をコピー禁止にする（2行＋コメントの誤字） | これから（小さいので `Light.md` Step 5.5と一緒に入れてよい） |
-| 2 | SceneRendererのカメラ、Skybox、Bloom、Lensの定数も `FrameUploadBuffer` から取る | これから（4の前に必ずやる） |
+| 2 | SceneRendererのカメラ、Skybox、Bloom、Lensの定数も `FrameUploadBuffer` から取る | 済み（FramesInFlight.md のパート C で一緒にやった。DepthOfField も） |
 | 3 | 描画リクエストを作るときに1回だけ書く（Scene / Gameの2ビューで同じデータを2回書かない） | 要検討（`Editor.md` のビューの区別と一緒に） |
-| 4 | GPUを待たない作り（frames in flight） | 将来（HDR・エディタが一段落してから） |
+| 4 | GPUを待たない作り（frames in flight） | 済み（FramesInFlight.md。2026-12-03 本体に入れた。`kFramesInFlight = 2`） |
 | 5 | マルチスレッド | 将来（4の後） |
 
 ---
@@ -28,7 +28,9 @@
 | RenderContextの書き込み位置は `FrameUploadBuffer` の `offset_` 1つで管理する（Step 1） | `Light.md` Step 5.1aの不具合は「バッファとカウンタの対応ずれ」だった。場所を決める変数が1つしか無ければ、同じ種類の不具合は起きない。`UploadContext` の `staging_` もすでに同じ形 |
 | 頂点・インデックス・定数・パーティクルを、型ごとのバッファに分けない（Step 1） | GPUから見るとバッファはただのバイト列で、「頂点として読む / 定数として読む」はVBV・IBV・CBV・SRVを結ぶときに決まる。分けると型ごとに上限を決めることになり、片方が余っていても片方があふれる |
 | 定数は開始位置も大きさも256バイトの倍数にする。配列は `alignof(T)` にそろえる（Step 1） | 定数は前のスロットと同じ決まり。HLSL側の定数バッファがC++の構造体より少し大きくても、次のデータを読まない |
-| ライトのバッファは `FrameUploadBuffer` に入れない（Step 1） | 書くのが `Update`（描画より前、リセットの後）で、フレームに1個・場所が固定。描画ごとに増えるデータと寿命が違う |
+| ライトも `FrameUploadBuffer` に入れる（Step 4 で変えた。Step 1 の「入れない」をやめた） | 枠ごとに置き場を持つと、固定の場所は GPU が読んでいる間に上書きされる。`SetFrameLights` は値を覚え、最初に描くときに今の枠へ1回だけ書く |
+| GPU の物を実行中に放すときは `DirectXCommon::DeferRelease`。SRV スロットの配り直しも、同じ枠の列で待つ（Step 4） | 「GPU が使い終わったか」を知っているのはフェンスを持つ DirectXCommon だけ。待ち方を1つにする |
+| 容量は置き場1つで 64MB のまま、枠の数（2）だけ持つ（Step 4） | 群衆 4000 個のシーンで足りるかは、Profiler の Frame Upload で見て決める |
 | 容量は64MBで、Profilerに使用量を出す（Step 1） | 変更前は種類ごとの上限の合計で約73MB確保していた。実際の使用量をProfilerで見て、必要なら変える。あふれたらアサートで止める |
 | 実測：ポイントライト60個で約1MB、0個でほぼ0（2026-09-18）。容量はStep 4で見直す | 大半はライトの範囲の線（60個×96本×2頂点×32バイト×2ビュー ≒ 0.7MB）。64MBは今は大きすぎるが困らない。Step 4でフレーム数分（2〜3個）持つときに、実測をもとに小さくする |
 | `FrameUploadBuffer` はコピー禁止にする（Step 1a） | 間違えてコピーすると、コピー側の `offset_` だけが進み、本物は先頭のまま。次の描画が同じ場所に書く（5.1aと同じ不具合）。コピー禁止ならコンパイルエラーで気づける |

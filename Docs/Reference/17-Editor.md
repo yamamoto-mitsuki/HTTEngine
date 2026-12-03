@@ -33,6 +33,6 @@
 | **View → Scene View → Depth of Field** | Scene ビューにも被写界深度を掛けるか（既定 ON。Post Effects を切っていると押せない）。Game ビューにはいつも掛ける |
 | **View → Scene View → Grid・Game View → Grid** | グリッドを出すか。Scene は既定 ON、Game は既定 OFF（遊ぶときと同じ見た目にするため）。描く物は1回だけ積んで、ビューごとに `RenderQueue` が飛ばす（`DrawLayer::EditorGrid`） |
 | **Control の Scene:** | 開いているシーンの名前と、保存するファイル。保存していなければ名前に `*`。再生中に `LoadScene` で進んだら「→ 今は Result」 |
-| **Profiler → GPU → Stats** | Draw Calls・Skin Buffers（CS で曲げるスキンのあるモデルのバッファの数）・Frame Upload・**SRV Slots**（テクスチャの棚の使っている数。256個〈0番は ImGui〉しかないので、Play / Stop を繰り返しても増え続けないことをここで見る） |
+| **Profiler → GPU → Stats** | Draw Calls・Skin Buffers（CS で曲げるスキンのあるモデルのバッファの数）・Frame Upload（1フレームに GPU 用に書いた量。右の数は置き場1つ分の容量で、置き場は枠の数〈2〉だけある）・**SRV Slots**（テクスチャの棚の使っている数。256個〈0番は ImGui〉しかないので、Play / Stop を繰り返しても増え続けないことをここで見る。返して GPU を待っている分も数える）。**GPU → Times** は1フレーム遅れ（GPU が描き終わった1つ前のフレームの時間） |
 
 > **Save しないで閉じようとすると「保存しますか？」が出る**（Don't Save で閉じると、停止中の編集は消える。Play → Stop では消えない）。Play 中の変更は Stop で戻るので、Play 中に見つけた良い値は、Stop してから入れ直して Save する（Unity と同じ）。

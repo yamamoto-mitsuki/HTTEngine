@@ -35,7 +35,7 @@ main.cpp                  ゲームの入口。Engine::Initialize してルー�
 | 10.5 | `TrailSystem::Update`（持ち主の Entity・Trail が消えた尾を持ち主から離し〈Fade Out After Owner なら写した設定で消えきるまで描く。新しい点は足さない〉、点を古くして寿命の物を消し、Emitting の Trail に今の位置を足す。停止中は点を持たない。シーンを変えたら `TrailSystem::ClearAll` で全部捨てる）→ `ElasticSurfaceSystem::Update` | エンジン |
 | 10.6 | `WindowManager::UpdateCursor`（OS のカーソルを隠す・閉じ込める。Script・SYSTEM の頼みがそろった後） | エンジン |
 | 11 | `WindowManager::DrawAll` → **`IScene::Draw`**（`ModelRenderSystem::Draw` など）→ `EngineSystems::Draw`（パーティクル・軌跡の帯・球と箱・足場・デカール・Sprite・UI・幕・エディタのギズモ）。ここでは描画の要求を積むだけ | **ゲーム** |
-| 12 | `Engine::EndFrame`：`PreRenderAll`（文字のアトラスを送る・スキンのあるメッシュを CS で曲げる・積んだ要求を描く・ポストエフェクト）→ `PostRenderAll`（ImGui・Present。GPUを待った後、返してもらったSRVスロットを使い回せるようにする） | エンジン |
+| 12 | `Engine::EndFrame`：`PreRenderAll`（文字のアトラスを送る・スキンのあるメッシュを CS で曲げる・積んだ要求を描く・ポストエフェクト）→ `PostRenderAll`（ImGui・Present → `DirectXCommon::MoveToNextFrame`：GPU の終わりは待たずに次の枠へ。2フレーム前に同じ枠を使ったフレームが終わるのだけ待ち、その枠で返してもらったSRVスロット・`DeferRelease` した物を片付ける → `RenderContext::ResetFrame`） | エンジン |
 
 **覚えておくこと：**
 
@@ -43,6 +43,7 @@ main.cpp                  ゲームの入口。Engine::Initialize してルー�
 - `worldMatrix` は 3 の頭の最後と 4・5 で計算されるので、**Script・SYSTEM の中で読むと、フレームの頭の時点の値**（シーンを読んだ最初のフレームでも正しい。そのフレームの中で動かした分は 4 まで入らない）
 - 当たり（`CollisionSystem::GetHits`）も 9 で作られるので、**SYSTEM で読むのは前のフレームの判定結果**（動かした後の位置で調べた物）。消すと決めた Entity は 8 で消えているので、もう当たらない
 - 停止中（Stop）は 3 の `IScene::Update` から後（Script・SYSTEM）が飛ぶ（3 の頭の作り直し・保存は動く）。Pause中は Script が呼ばれず、SYSTEM は `Time::GetDeltaTime()` が 0 で回る。音も止まる
+- **GPU は CPU より1フレーム遅れて、同時に動いている**（CPU がフレーム N＋1 を進めている間に、GPU がフレーム N を描く）。ゲーム側の書き方は変わらない（`Draw` で積むだけ）。エンジンの中で GPU の物を作る・消すときは [18章](18-Pitfalls.md) の下の3つ
 
 ## ファイルの置き場所
 

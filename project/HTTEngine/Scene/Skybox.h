@@ -19,7 +19,6 @@ public:
 	void Initialize();
 	// 背景を塗る（background が SolidColor なら、天球の絵の代わりにその色。塗る所は物が描かれていない所だけ）
 	void Draw(const Camera* camera, D3D12_GPU_VIRTUAL_ADDRESS cameraCB, const SceneBackground& background);
-	void ResetSlot() { slot_ = 0; }
 
 	/// <summary>
 	/// equirectの幅からキューブ1面のサイズを決める
@@ -40,14 +39,8 @@ private:
 	void CreatePSO();
 	void LoadDefaultTexture();
 
-	static constexpr uint32_t kMaxViewsPerFrame = 4;
-	static constexpr uint32_t kSlotSize = 256;
-	uint32_t slot_ = 0;
-
 	RootSignatureInfo rsInfo_;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> pso_;
-	Microsoft::WRL::ComPtr<ID3D12Resource> cb_;
-	uint8_t* cbMapped_ = nullptr;
 
 	std::unique_ptr<RenderTextureCube> ownedCube_; // 使用キューブ
 	RenderTextureCube* cube_ = nullptr;

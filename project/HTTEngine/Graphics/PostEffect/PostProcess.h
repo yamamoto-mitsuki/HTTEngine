@@ -37,7 +37,6 @@ public:
 	void Prepare(RenderTexture& scene, const PostOverrides& cameraOverrides, PostEffectMode mode = PostEffectMode::All);
 	// mode が All のときだけレンズ、None 以外のとき色の調整を掛ける。どれでも露出・トーンマップは掛けて通す（Prepare と同じ mode を渡す）
 	void Composite(const ViewRect& rect, PostEffectMode mode = PostEffectMode::All);
-	void ResetSlot();
 	BloomPass& GetBloomPass() { return bloom_; }
 	LensPass& GetLensPass() { return lens_; }
 

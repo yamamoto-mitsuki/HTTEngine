@@ -7,7 +7,7 @@
 #include "HTTEngine/Graphics/IBL/IBLConfig.h"
 #include "HTTEngine/Graphics/Texture/TextureManager.h"
 #include "HTTEngine/Graphics/GPU/DirectXCommon.h"
-#include "HTTEngine/Graphics/GPU/GpuResources.h"
+#include "HTTEngine/Graphics/Renderer/RenderContext.h"
 #include "HTTEngine/Graphics/Pipeline/ShaderConstants.h"
 #include "HTTEngine/Graphics/Pipeline/ShaderPackageLoader.h"
 #include "HTTEngine/Graphics/Pipeline/PSOManager.h"
@@ -27,8 +27,6 @@ const std::string psName = "SkyboxPS";
 void Skybox::Initialize() { 
 	CreateRootSignature();
 	CreatePSO();
-	cb_ = GpuResources::CreateMappedUploadBuffer(kSlotSize * kMaxViewsPerFrame, reinterpret_cast<void**>(&cbMapped_));
-	cb_->SetName(L"SkyboxCB");
 	LoadDefaultTexture();
 	LogManager::Log("Initialized");
 }
@@ -48,32 +46,30 @@ void Skybox::Draw(const Camera* camera, D3D12_GPU_VIRTUAL_ADDRESS cameraCB, cons
 	// 早期リターン
 	HTT_ASSERT_MSG(cube_, "テクスチャが設定されていません。SetEquirectで設定してください。");
 	HTT_ASSERT_MSG(camera, "カメラが設定されていません。");
-	HTT_ASSERT_MSG(slot_ < kMaxViewsPerFrame, "1フレームのビュー数が上限を超えました");
 
 	//	カメラの回転のみ
 	Matrix4x4 view = camera->GetViewMatrix();
 	view.m[3][0] = view.m[3][1] = view.m[3][2] = 0.0f;
-	// CBV更新。コマンドの実行はフレーム末。1スロットを使い回すと後のビューの値で上書きされる
-	size_t offset = slot_ * kSlotSize;
-	auto* cb = reinterpret_cast<SkyboxData*>(cbMapped_ + offset);
-	cb->world = MakeRotateYMatrix(rotationY_);
-	cb->viewProj = view * camera->GetProjectionMatrix();
-	cb->intensity = intensity_;
-	cb->cubeIndex = cube_->GetSRVSlot();
+	// --- このビューの定数（今の枠の置き場に書くので、ビューごとに別の場所になる）---
+	SkyboxData data{};
+	data.world = MakeRotateYMatrix(rotationY_);
+	data.viewProj = view * camera->GetProjectionMatrix();
+	data.intensity = intensity_;
+	data.cubeIndex = cube_->GetSRVSlot();
 	// 背景の塗り方（1色・グラデーションも、天球と同じ所をここで塗る。postRT_ のクリアの色は作ったときの色から変えない）
-	cb->backgroundType = static_cast<uint32_t>(background.type); // シェーダーの kBackground〜 と同じ番号
-	cb->solidColor = background.color;
-	cb->skyColor = background.skyColor;
-	cb->horizonColor = background.horizonColor;
-	cb->groundColor = background.groundColor;
-	cb->horizonWidth = background.horizonWidth;
-	++slot_;
+	data.backgroundType = static_cast<uint32_t>(background.type); // シェーダーの kBackground〜 と同じ番号
+	data.solidColor = background.color;
+	data.skyColor = background.skyColor;
+	data.horizonColor = background.horizonColor;
+	data.groundColor = background.groundColor;
+	data.horizonWidth = background.horizonWidth;
+	const D3D12_GPU_VIRTUAL_ADDRESS skyboxCB = RenderContext::PushFrameConstant(data);
 
 	auto* cmdList = DirectXCommon::GetCommandList();
 	const D3D12_GPU_DESCRIPTOR_HANDLE heapStart = DirectXCommon::BindSRVHeap(cmdList);
 	cmdList->SetGraphicsRootSignature(rsInfo_.rootSignature.Get()); // RootSignature
 	cmdList->SetPipelineState(pso_.Get()); // PipelineState
-	cmdList->SetGraphicsRootConstantBufferView(rsInfo_.slotOf.at(RootBind::Skybox), cb_->GetGPUVirtualAddress() + offset); // b20
+	cmdList->SetGraphicsRootConstantBufferView(rsInfo_.slotOf.at(RootBind::Skybox), skyboxCB); // b20
 	cmdList->SetGraphicsRootConstantBufferView(rsInfo_.slotOf.at(RootBind::Camera), cameraCB);                             // b0（霧の値）
 	cmdList->SetGraphicsRootDescriptorTable(rsInfo_.slotOf.at(RootBind::BindlessTextureCube), heapStart); // t0
 	cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
