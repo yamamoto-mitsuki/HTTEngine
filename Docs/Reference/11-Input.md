@@ -55,8 +55,25 @@ InputManager::SetCursorConfined(true); // ゲーム画面の外へ出られな�
 ## パッドの振動
 
 ```cpp
-InputManager::SetVibration(0.5f, 0.2f); // 左（低い・ドスン）・右（高い・ブルブル）のモーター。0〜1
-InputManager::StopVibration();
+// 左（低い・ドスン）・右（高い・ブルブル）のモーターを 0〜1 で、seconds 秒だけ。秒が来たら自動で止まる
+InputManager::PlayVibration(0.8f, 0.4f, 0.25f);
+InputManager::PlayVibration(0.8f, 0.4f, 0.25f, 1); // 2P のパッド（1P が 0）
+
+InputManager::SetVibration(0.2f, 0.2f); // 止めるまで続く（StopVibration か、シーンを変えるまで）
+InputManager::StopVibration();          // SetVibration の分も PlayVibration の分も全部止める
+const VibrationMotors now = InputManager::GetVibrationOutput(); // 今出している強さ（前のフレームの終わりに混ぜた値）
+```
+
+- **重ねられる：** 振動中にもう一度呼ぶと、モーターごとに強い方を出す。それぞれの振動は自分の秒が来たら消える（弱く長い振動の上に短く強い振動を重ねても、短い方が終われば長い方に戻る）。`SetVibration` の振動も一緒に混ぜる。
+- **秒は何も掛かっていない時間で数える：** スロー・ヒットストップの間も同じ長さで、ヒットストップ中も振動は続く（`Time::HitStop` と同じ）。
+- **自動で止まる：** シーンを変えると（Play・Stop・Restart も）全部消える。エディタの停止・一時停止・ゲームのポーズ（`Time::SetGamePaused(true)`）の間は出さず、秒も数えない（戻ると続きから）。メインのウィンドウが手前に無い間は出さない（秒は数える）。
+- **0 秒はこのフレームだけ：** 毎フレーム呼んで、強さを変えながら鳴らすときに（速さに合わせて強さを変える、など）。
+- 頼んだ振動は、フレームの終わり（`WindowManager::UpdateAll` の最後）にまとめて混ぜて送る。
+- 演出に合わせて鳴らすなら、Timeline の振動のトラック（[21章](21-CurveTimeline.md#時間に沿って動かすtimeline)）。
+
+```cpp
+// ✗ だめな例
+InputManager::SetVibration(1.0f, 1.0f); // ✗ 長さが決まっているのに SetVibration。止め忘れると鳴り続ける → PlayVibration(1.0f, 1.0f, 0.3f)
 ```
 
 ```cpp

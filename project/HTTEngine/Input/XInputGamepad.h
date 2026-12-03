@@ -112,6 +112,7 @@ public:
 	/// 振動をセットする。
 	/// leftMotor  : 低周波モーター(ドスン系) 0.0f〜1.0f
 	/// rightMotor : 高周波モーター(ブルブル系) 0.0f〜1.0f
+	/// <para>前に送った値と同じなら送らない（InputManager が毎フレーム、混ぜた強さで呼ぶので）</para>
 	/// </summary>
 	void SetVibration(float leftMotor, float rightMotor, int index = 0);
 
@@ -151,6 +152,7 @@ private:
 		XINPUT_STATE state = {};  // 今フレームの入力状態（スティック・トリガーの量を読む）
 		uint32_t buttons = 0;     // 今フレームのボタンの印（GamepadButton::***。トリガーも入る）
 		uint32_t buttonsPrev = 0; // 前フレームのボタンの印（Triggered/Released判定に使う）
+		XINPUT_VIBRATION vibration = {}; // 最後に送った振動（同じ値なら送らない。つないだ・抜いたときは 0 に戻す）
 		bool connected = false;
 	};
 	std::array<ControllerState, kMaxControllers> controllers_{};

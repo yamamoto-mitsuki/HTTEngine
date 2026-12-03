@@ -76,6 +76,7 @@ struct TimelineFrame {
 	std::vector<TimelineEvent>* events = nullptr; // 呼ぶイベントを足す場所（全部の値を書いた後にまとめて呼ばれる）
 	TimeMode timeMode = TimeMode::Game;           // 再生に使っている時間（Timeline Component の Time Mode）
 	bool isPreview = false;                       // エディタの停止中のプレビュー
+	bool isPlaying = false;                       // 再生中か（一時停止中・最後まで行った・止まっている・プレビューは false）
 	const TimelineOverrides* overrides = nullptr; // 実行中に渡した値・差し替えた対象（無ければ nullptr。プレビューも nullptr）
 };
 

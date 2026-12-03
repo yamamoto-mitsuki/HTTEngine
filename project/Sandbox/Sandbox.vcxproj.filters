@@ -28,6 +28,9 @@
     <ClCompile Include="Source\Scripts\Input\KeyConfigTest.cpp">
       <Filter>Source\Scripts\Input</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Scripts\Input\VibrationTest.cpp">
+      <Filter>Source\Scripts\Input</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Scripts\Effects\ShockwaveLoopTest.cpp">
       <Filter>Source\Scripts\Effects</Filter>
     </ClCompile>
@@ -49,6 +52,9 @@
       <Filter>Source\Scripts\Player</Filter>
     </ClInclude>
     <ClInclude Include="Source\Scripts\Input\KeyConfigTest.h">
+      <Filter>Source\Scripts\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scripts\Input\VibrationTest.h">
       <Filter>Source\Scripts\Input</Filter>
     </ClInclude>
     <ClInclude Include="Source\Scripts\Effects\ShockwaveLoopTest.h">

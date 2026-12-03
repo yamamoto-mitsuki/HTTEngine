@@ -108,6 +108,9 @@ private:
 	// OS のカーソルを隠すかを、メインのウィンドウへ渡す（UpdateAll の最後に呼ぶ）
 	void UpdateCursor();
 
+	// 頼まれたパッドの振動を混ぜて送る（UpdateAll の最後に呼ぶ）
+	void UpdateVibration();
+
 #ifdef USE_IMGUI
 	std::wstring imguiTargetWindow_;
 	void RenderImGui();

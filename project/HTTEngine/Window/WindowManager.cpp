@@ -22,6 +22,7 @@
 #include "HTTEngine/Graphics/RenderTarget/RenderWindow.h"
 #include "HTTEngine/Graphics/Text/FontManager.h"
 #include "HTTEngine/Scene/SceneManager.h"
+#include "HTTEngine/Time/EngineTime.h"
 #ifdef USE_IMGUI
 #include "HTTEngine/Editor/Keymap/EditorKeymap.h"
 #include "HTTEngine/Editor/Keymap/GameInputPage.h"
@@ -149,6 +150,8 @@ void WindowManager::UpdateAll() {
 
 	// OS のカーソル（このフレームの Play 中かと、Script・SYSTEM の頼みがそろった後）
 	UpdateCursor();
+	// パッドの振動（このフレームの Script・SYSTEM・Timeline の頼みがそろった後）
+	UpdateVibration();
 
 	InputManager::SetActiveWindow(nullptr); // 入力をリセット
 }
@@ -183,6 +186,22 @@ void WindowManager::UpdateCursor() {
 
 	// --- 隠す ---
 	main.window->SetCursorHidden(isPlaying && InputManager::ShouldHideCursor());
+}
+
+
+//=============================================================================
+// パッドの振動
+//=============================================================================
+// 頼まれた振動を混ぜてパッドへ送る。「メインのウィンドウのシーンが Play 中でない（停止・一時停止）」か「ゲームのポーズ中」は止めておく
+// 止めている間は振動を出さず、秒も数えない（戻ると続きから）。スロー・ヒットストップは見ない（振動の秒は何も掛かっていない時間で数える）
+// 頼みは InputManager、Play 中かは SceneManager、ポーズは Time が持つので、ここでつなぐ（OS のカーソルと同じ）
+void WindowManager::UpdateVibration() {
+	if (windows_.empty()) {
+		return;
+	}
+	const WindowSet& main = windows_[0];
+	const bool isPlaying = main.sceneManager && main.sceneManager->GetPlayState() == PlayState::Playing;
+	InputManager::UpdateVibration(Time::GetUnscaleDeltaTime(), !isPlaying || Time::IsGamePaused());
 }
 
 

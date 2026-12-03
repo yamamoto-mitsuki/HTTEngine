@@ -50,6 +50,8 @@ void XInputGamepad::Update() {
 				LogManager::Log(std::format("[XInputGamepad] コントローラー{}番 切断", i));
 				memset(&controllers_[i].state, 0, sizeof(XINPUT_STATE));
 			}
+			// つないだばかりのパッドは止まっている。抜いたパッドへは送れない。どちらも「送った振動は 0」から数え直す（次に送る値を、同じ値と間違えないように）
+			controllers_[i].vibration = {};
 		}
 		controllers_[i].connected = nowConnected;
 		// トリガーの判定は前フレームの印（buttonsPrev）を見るので、上で移した後に作る
@@ -164,7 +166,14 @@ void XInputGamepad::SetVibration(float leftMotor, float rightMotor, int index) {
 	XINPUT_VIBRATION vib = {};
 	vib.wLeftMotorSpeed = static_cast<WORD>(std::clamp(leftMotor, 0.0f, 1.0f) * 65535.0f);
 	vib.wRightMotorSpeed = static_cast<WORD>(std::clamp(rightMotor, 0.0f, 1.0f) * 65535.0f);
-	DWORD result = XInputSetState(index, &vib);
+	// 前に送った値と同じなら送らない（毎フレーム呼ばれるので）
+	XINPUT_VIBRATION& sent = controllers_[index].vibration;
+	if (vib.wLeftMotorSpeed == sent.wLeftMotorSpeed && vib.wRightMotorSpeed == sent.wRightMotorSpeed) {
+		return;
+	}
+	if (XInputSetState(index, &vib) == ERROR_SUCCESS) {
+		sent = vib; // 送れなかったら覚えない（次のフレームにまた送る）
+	}
 }
 
 void XInputGamepad::StopVibration(int index) {

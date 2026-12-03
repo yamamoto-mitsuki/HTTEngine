@@ -35,6 +35,7 @@ const TimelineStatus status = TimelineSystem::GetStatus(entity); // state・time
 - **値のトラック：** `component`（Inspector の見出し）と `property`（シーンファイルの項目の名前）で、Component の数の項目を `Curve` で動かす。Script の `Fields` も動かせる。
 - **イベントのトラック：** 指定の時間に、対象の Entity の Script の `OnTimelineEvent(const TimelineEvent&)` を呼ぶ。シークでは呼ばない。
 - **カメラのトラック・衝撃のトラック：** 写すカメラを時間で切り替える（`TimelineCameraTrack`）・指定の時間にカメラへ衝撃を送って揺らす（`TimelineCameraShakeTrack`。ずっと続く揺れは値のトラックで Camera Shake の Gain を動かす）。[10章の「Timeline でカメラを動かす」](10-Camera.md#timeline-でカメラを動かす)。
+- **振動のトラック：** クリップの時間の間、パッドを振動させる（`TimelineVibrationTrack`）。クリップに Left・Right（0〜1）と、Fade In（始まりから 0 → 強さ）・Fade Out（終わった後に強さ → 0。Timeline の長さに入る）。トラックの Gamepad でパッドの番号（1P が 0）。再生中（Playing）だけ鳴り、止める・一時停止する・Entity が消えると止まる。プレビューでは鳴らない。重なったクリップ・ゲームの `PlayVibration` とは、モーターごとに強い方が出る（[11章の「パッドの振動」](11-Input.md#パッドの振動)）。
 - **Tween のトラック：** Component の項目を From → To で動かす（Ease はカーブ）。端は Current（始まったときの今の値）・Value・Add（元の値 ＋）・Multiply（元の値 ×）・Parameter（`SetParameter` で渡す値）。対象を空にして Add・Multiply で書くと、どの要素にも使えるプリセットになる。
 - **Preset のトラック：** 別の `.timeline` を、トラックの対象を再生する Entity にして再生する。ずらして並べると順に動く。手順と決まりは [Tasks/UIAnimation.md](../Tasks/UIAnimation.md)。
 - **Component を使わずに再生する：** `TimelineSystem::PlayLayer(entity, TimelineLayer::Script, {.timeline = 番号})`。層は Component → Script → Trigger → UIState → UIVisibility → UIScreen の順に書くので、同じ値は後の層が勝つ。実行中の値は `SetParameter(entity, "名前", 値)`、対象の差し替えは `SetTargetOverride(entity, "パス", 別の Entity)`。

@@ -208,8 +208,29 @@ float InputManager::GetRightStickX(int i) { return IsGamepadBlocked() ? 0.0f : G
 float InputManager::GetRightStickY(int i) { return IsGamepadBlocked() ? 0.0f : GetInstance()->gamepad_.GetRightStickY(i); }
 float InputManager::GetLeftTrigger(int i) { return IsGamepadBlocked() ? 0.0f : GetInstance()->gamepad_.GetLeftTrigger(i); }
 float InputManager::GetRightTrigger(int i) { return IsGamepadBlocked() ? 0.0f : GetInstance()->gamepad_.GetRightTrigger(i); }
-void InputManager::SetVibration(float l, float r, int i) { GetInstance()->gamepad_.SetVibration(l, r, i); }
-void InputManager::StopVibration(int i) { GetInstance()->gamepad_.StopVibration(i); }
+
+// ---- 振動（頼みを覚えるだけ。パッドへ送るのはフレームの終わりの UpdateVibration）----
+void InputManager::PlayVibration(float l, float r, float seconds, int i) {
+	if (GamepadVibration* vibration = FindVibration(i)) {
+		vibration->Play({l, r}, seconds);
+	}
+}
+void InputManager::SetVibration(float l, float r, int i) {
+	if (GamepadVibration* vibration = FindVibration(i)) {
+		vibration->Hold({l, r});
+	}
+}
+void InputManager::StopVibration(int i) {
+	if (GamepadVibration* vibration = FindVibration(i)) {
+		vibration->Clear();
+	}
+}
+VibrationMotors InputManager::GetVibrationOutput(int i) {
+	if (i < 0 || i >= XInputGamepad::kMaxControllers) {
+		return {};
+	}
+	return GetInstance()->vibrationOutputs_[i];
+}
 
 // ---- デッドゾーン ----
 void InputManager::SetLeftStickDeadzone(float d) { GetInstance()->gamepad_.SetLeftStickDeadzone(d); }
@@ -224,6 +245,39 @@ void InputManager::SetTriggerPressThreshold(float t) { GetInstance()->gamepad_.S
 void InputManager::SetTriggerReleaseThreshold(float t) { GetInstance()->gamepad_.SetTriggerReleaseThreshold(t); }
 float InputManager::GetTriggerPressThreshold() { return GetInstance()->gamepad_.GetTriggerPressThreshold(); }
 float InputManager::GetTriggerReleaseThreshold() { return GetInstance()->gamepad_.GetTriggerReleaseThreshold(); }
+
+//=============================================================================
+// パッドの振動
+//=============================================================================
+// ===== 混ぜて送る（フレームの終わり）=====
+void InputManager::UpdateVibration(float deltaTime, bool isPaused) {
+	InputManager* self = GetInstance();
+	// メインのウィンドウが手前に無い間は出さない（キーボード・パッドを読まないのと同じ。ほかのアプリを触っている間に震えないように）
+	// 秒は数える（ゲームは動いているので、戻ったときに終わっているはずの振動が残らないように）
+	const bool isOutput = !isPaused && self->IsMainWindowForeground();
+	for (int i = 0; i < XInputGamepad::kMaxControllers; ++i) {
+		GamepadVibration& vibration = self->vibrations_[i];
+		vibration.Update(isPaused ? 0.0f : deltaTime);
+		const VibrationMotors motors = isOutput ? vibration.GetMotors() : VibrationMotors{};
+		self->gamepad_.SetVibration(motors.left, motors.right, i); // 前に送った値と同じなら、XInput には送らない
+		self->vibrationOutputs_[i] = motors;
+	}
+}
+
+// ===== シーンを変えたとき =====
+void InputManager::ResetVibration() {
+	for (GamepadVibration& vibration : GetInstance()->vibrations_) {
+		vibration.Clear();
+	}
+}
+
+// ===== index 番のパッドの振動 =====
+GamepadVibration* InputManager::FindVibration(int index) {
+	if (index < 0 || index >= XInputGamepad::kMaxControllers) {
+		return nullptr;
+	}
+	return &GetInstance()->vibrations_[index];
+}
 
 // ============================================================
 // 内部ヘルパー

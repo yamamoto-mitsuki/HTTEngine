@@ -277,6 +277,9 @@
     <Filter Include="HTTEngine\Timeline\Camera">
       <UniqueIdentifier>{e15c9b76-eba1-4275-b43f-1c173aaa94ab}</UniqueIdentifier>
     </Filter>
+    <Filter Include="HTTEngine\Timeline\Input">
+      <UniqueIdentifier>{517a8096-3e57-4317-920c-60094d70c68f}</UniqueIdentifier>
+    </Filter>
     <Filter Include="HTTEngine\Timeline\Tween">
       <UniqueIdentifier>{b17ca2bc-1a2d-4f32-bbac-3062e2f39da9}</UniqueIdentifier>
     </Filter>
@@ -672,6 +675,9 @@
     <ClCompile Include="HTTEngine\Input\XInputGamepad.cpp">
       <Filter>HTTEngine\Input</Filter>
     </ClCompile>
+    <ClCompile Include="HTTEngine\Input\GamepadVibration.cpp">
+      <Filter>HTTEngine\Input</Filter>
+    </ClCompile>
     <ClCompile Include="HTTEngine\Input\Action\InputActionMap.cpp">
       <Filter>HTTEngine\Input\Action</Filter>
     </ClCompile>
@@ -911,6 +917,9 @@
     </ClCompile>
     <ClCompile Include="HTTEngine\Timeline\Camera\TimelineCameraTrack.cpp">
       <Filter>HTTEngine\Timeline\Camera</Filter>
+    </ClCompile>
+    <ClCompile Include="HTTEngine\Timeline\Input\TimelineVibrationTrack.cpp">
+      <Filter>HTTEngine\Timeline\Input</Filter>
     </ClCompile>
     <ClCompile Include="HTTEngine\Timeline\TimelineEdit.cpp">
       <Filter>HTTEngine\Timeline</Filter>
@@ -1570,6 +1579,9 @@
     <ClInclude Include="HTTEngine\Input\XInputGamepad.h">
       <Filter>HTTEngine\Input</Filter>
     </ClInclude>
+    <ClInclude Include="HTTEngine\Input\GamepadVibration.h">
+      <Filter>HTTEngine\Input</Filter>
+    </ClInclude>
     <ClInclude Include="HTTEngine\Input\Action\InputActionMap.h">
       <Filter>HTTEngine\Input\Action</Filter>
     </ClInclude>
@@ -1857,6 +1869,9 @@
     </ClInclude>
     <ClInclude Include="HTTEngine\Timeline\Camera\TimelineCameraTrack.h">
       <Filter>HTTEngine\Timeline\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="HTTEngine\Timeline\Input\TimelineVibrationTrack.h">
+      <Filter>HTTEngine\Timeline\Input</Filter>
     </ClInclude>
     <ClInclude Include="HTTEngine\Timeline\TimelineEdit.h">
       <Filter>HTTEngine\Timeline</Filter>

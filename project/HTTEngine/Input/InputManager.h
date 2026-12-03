@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <optional>
 
@@ -10,6 +11,7 @@
 #include "HTTEngine/Input/MouseInput.h"
 #include "HTTEngine/Input/KeyboardInput.h"
 #include "HTTEngine/Input/XInputGamepad.h"
+#include "HTTEngine/Input/GamepadVibration.h"
 
 // ===== キーボード・マウスをどの決まりで読むか =====
 enum class InputGate : uint8_t {
@@ -185,17 +187,48 @@ public:
 	/// <summary>右トリガー (0.0f=未押し, 1.0f=最大)。押した瞬間を読むなら IsButtonTriggered(GamepadButton::RightTrigger)</summary>
 	static float GetRightTrigger(int index = 0);
 
+	// ---- 振動 ----
+	// 頼んだ振動はフレームの終わり（WindowManager::UpdateAll の最後）にまとめて混ぜ、パッドへ送る
+	// 全部止まるのは：シーンを変えたとき（Play・Stop・Restart も）。出さないのは：エディタの停止・一時停止、ゲームのポーズ、メインのウィンドウが手前に無いとき
+
 	/// <summary>
-	/// 振動をセットする。
-	/// <para>leftMotor  : 低周波モーター(ドスン系) 0.0f〜1.0f</para>
-	/// <para>rightMotor : 高周波モーター(ブルブル系) 0.0f〜1.0f</para>
+	/// seconds 秒だけ振動させる（秒が来たら自動で止まる）。index はパッドの番号（1P が 0）
+	/// <para>leftMotor：低い・ドスンと響くモーター、rightMotor：高い・ブルブル震えるモーター（0〜1）</para>
+	/// <para>振動中にもう一度呼ぶと、モーターごとに強い方を出す。それぞれの振動は自分の秒が来たら消える（弱く長い振動の上に短く強い振動を重ねても、短い方が終われば長い方に戻る）</para>
+	/// <para>秒は何も掛かっていない時間で数える（スロー・ヒットストップの間も同じ長さ。Time::HitStop と同じ）。エディタの一時停止・ゲームのポーズの間は止めて数えず、戻ると続きから</para>
+	/// <para>ウィンドウが手前に無い間は出さない（秒は数える）。0 秒なら、このフレームだけ（毎フレーム呼んで、強さを変えながら鳴らすときに）</para>
+	/// </summary>
+	static void PlayVibration(float leftMotor, float rightMotor, float seconds, int index = 0);
+
+	/// <summary>
+	/// 止めるまで続く振動（StopVibration か、シーンを変えるまで）。もう一度呼ぶと置き換える
+	/// <para>leftMotor：低い・ドスンと響くモーター、rightMotor：高い・ブルブル震えるモーター（0〜1）</para>
+	/// <para>PlayVibration の振動とは、モーターごとに強い方を出す。止め忘れが起きやすいので、長さが決まっているなら PlayVibration を使う</para>
 	/// </summary>
 	static void SetVibration(float leftMotor, float rightMotor, int index = 0);
 
 	/// <summary>
-	/// 振動を止める。
+	/// 振動を止める（SetVibration の分も、PlayVibration の分も全部）
 	/// </summary>
 	static void StopVibration(int index = 0);
+
+	/// <summary>
+	/// 今パッドへ出している強さ（前のフレームの終わりに混ぜた値。止めている間・手前に無い間は 0。パッドがつながっていなくても混ぜた値を返す）
+	/// <para>振動を画面に出して確かめるとき・振動に合わせて絵を揺らすときに</para>
+	/// </summary>
+	static VibrationMotors GetVibrationOutput(int index = 0);
+
+	/// <summary>
+	/// 頼まれた振動を混ぜて、パッドへ送る。WindowManager が毎フレーム（UpdateAll の最後）呼ぶ
+	/// </summary>
+	/// <param name="deltaTime">このフレームの秒（何も掛かっていない時間）</param>
+	/// <param name="isPaused">ゲームが止まっているか（エディタの停止・一時停止、ゲームのポーズ）。止まっている間は振動を出さず、秒も数えない</param>
+	static void UpdateVibration(float deltaTime, bool isPaused);
+
+	/// <summary>
+	/// 全部のパッドの振動を全部止める。シーンを変えたとき（Stop も）に SceneManager が呼ぶ。前のシーンの振動を持ち越さない
+	/// </summary>
+	static void ResetVibration();
 
 	// ---- デッドゾーン設定 (0.0f〜1.0f, デフォルトは Microsoft 推奨値) ----
 	static void SetLeftStickDeadzone(float deadzone);
@@ -251,7 +284,9 @@ private:
 	static bool IsGamepadBlocked() { return !IsActive() || IsTypingInImGui(); } // パッドを「何も押していない」扱いにするか
 	// ゲーム画面がウィンドウのどこにあるか（左上・大きさ。クライアント座標）
 	static void GetGameViewRect(Vector2& topLeft, Vector2& size);
-	// メインのウィンドウが手前か（カーソルを閉じ込めるのは、手前の間だけ）
+	// index 番のパッドの振動（番号が範囲の外なら nullptr）
+	static GamepadVibration* FindVibration(int index);
+	// メインのウィンドウが手前か（カーソルを閉じ込める・振動を出すのは、手前の間だけ）
 	bool IsMainWindowForeground() const { return mainHwnd_ != nullptr && GetForegroundWindow() == mainHwnd_; }
 	// また閉じ込めたクリックを、ボタンを全部離すまでゲームに渡さない（フレームの頭。UpdateInternal から）
 	void UpdateMouseSwallow();
@@ -282,4 +317,6 @@ private:
 	KeyboardInput keyboard_; // DirectInput キーボード
 	MouseInput mouse_;       // DirectInput マウス
 	XInputGamepad gamepad_;  // XInput Xbox コントローラー
+	std::array<GamepadVibration, XInputGamepad::kMaxControllers> vibrations_;      // パッドごとの、頼まれた振動（UpdateVibration で混ぜて gamepad_ へ送る）
+	std::array<VibrationMotors, XInputGamepad::kMaxControllers> vibrationOutputs_{}; // パッドごとの、前のフレームの終わりに出した強さ（GetVibrationOutput）
 };

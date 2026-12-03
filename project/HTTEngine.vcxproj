@@ -289,6 +289,7 @@
     <ClCompile Include="HTTEngine\Input\KeyboardInput.cpp" />
     <ClCompile Include="HTTEngine\Input\MouseInput.cpp" />
     <ClCompile Include="HTTEngine\Input\XInputGamepad.cpp" />
+    <ClCompile Include="HTTEngine\Input\GamepadVibration.cpp" />
     <ClCompile Include="HTTEngine\Input\Action\GameInput.cpp" />
     <ClCompile Include="HTTEngine\Input\Action\InputActionMap.cpp" />
     <ClCompile Include="HTTEngine\Input\Action\InputActionFile.cpp" />
@@ -319,6 +320,7 @@
     <ClCompile Include="HTTEngine\Systems\UI\VectorShapeSystem.cpp" />
     <ClCompile Include="HTTEngine\Timeline\Camera\TimelineCameraShakeTrack.cpp" />
     <ClCompile Include="HTTEngine\Timeline\Camera\TimelineCameraTrack.cpp" />
+    <ClCompile Include="HTTEngine\Timeline\Input\TimelineVibrationTrack.cpp" />
     <ClCompile Include="HTTEngine\Timeline\TimelineEdit.cpp" />
     <ClCompile Include="HTTEngine\Timeline\TimelineEventTrack.cpp" />
     <ClCompile Include="HTTEngine\Timeline\TimelineManager.cpp" />
@@ -604,6 +606,7 @@
     <ClInclude Include="HTTEngine\Input\KeyboardInput.h" />
     <ClInclude Include="HTTEngine\Input\MouseInput.h" />
     <ClInclude Include="HTTEngine\Input\XInputGamepad.h" />
+    <ClInclude Include="HTTEngine\Input\GamepadVibration.h" />
     <ClInclude Include="HTTEngine\Input\Action\GameInput.h" />
     <ClInclude Include="HTTEngine\Input\Action\InputActionMap.h" />
     <ClInclude Include="HTTEngine\Input\Action\InputActionFile.h" />
@@ -639,6 +642,7 @@
     <ClInclude Include="HTTEngine\Systems\UI\VectorShapeSystem.h" />
     <ClInclude Include="HTTEngine\Timeline\Camera\TimelineCameraShakeTrack.h" />
     <ClInclude Include="HTTEngine\Timeline\Camera\TimelineCameraTrack.h" />
+    <ClInclude Include="HTTEngine\Timeline\Input\TimelineVibrationTrack.h" />
     <ClInclude Include="HTTEngine\Timeline\TimelineEdit.h" />
     <ClInclude Include="HTTEngine\Timeline\TimelineEvent.h" />
     <ClInclude Include="HTTEngine\Timeline\TimelineEventTrack.h" />

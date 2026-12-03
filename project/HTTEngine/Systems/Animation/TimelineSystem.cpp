@@ -14,6 +14,7 @@
 #include "HTTEngine/Systems/Gameplay/ScriptSystem.h"
 #include "HTTEngine/Timeline/Camera/TimelineCameraShakeTrack.h"
 #include "HTTEngine/Timeline/Camera/TimelineCameraTrack.h"
+#include "HTTEngine/Timeline/Input/TimelineVibrationTrack.h"
 #include "HTTEngine/Timeline/TimelineEventTrack.h"
 #include "HTTEngine/Timeline/TimelineManager.h"
 #include "HTTEngine/Timeline/TimelineValueTrack.h"
@@ -116,6 +117,7 @@ void UpdateRuntime(TimelineRuntime& runtime) {
 	frame.ranges = passedRanges;
 	frame.events = &pendingEvents;
 	frame.timeMode = runtime.settings.timeMode;
+	frame.isPlaying = (runtime.playhead.GetState() == TimelinePlayState::Playing);
 	frame.overrides = FindOverrides(runtime.entity);
 	timeline->Evaluate(frame, runtime.states, !passedRanges.empty() || runtime.needsApply, runtime.playhead.GetState() == TimelinePlayState::Stopped);
 	runtime.needsApply = false;
@@ -188,6 +190,7 @@ void TimelineSystem::Initialize() {
 	TimelineTrackRegistrar<TimelineEventTrack>("TimelineEventTrack", "指定の時間に Script の OnTimelineEvent を呼ぶ");
 	TimelineTrackRegistrar<TimelineCameraTrack>("TimelineCameraTrack", "クリップごとに写すカメラを決める。クリップを重ねると補間する");
 	TimelineTrackRegistrar<TimelineCameraShakeTrack>("TimelineCameraShakeTrack", "指定の時間に、カメラへ衝撃を送って揺らす");
+	TimelineTrackRegistrar<TimelineVibrationTrack>("TimelineVibrationTrack", "クリップの時間の間、パッドを振動させる（左右のモーターの強さ。Fade In・Fade Out で強く・弱くする）");
 	TimelineTrackRegistrar<TimelineTweenTrack>("TimelineTweenTrack", "Component の1つの項目を From → To で動かす（今の値から・元の値からの差で書ける）");
 	TimelineTrackRegistrar<TimelinePresetTrack>("TimelinePresetTrack", "別の Timeline（プリセット）を、対象の上で再生する。ずらして並べると、順に動く");
 }

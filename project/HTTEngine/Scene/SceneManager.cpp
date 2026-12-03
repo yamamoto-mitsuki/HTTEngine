@@ -386,6 +386,8 @@ void SceneManager::ChangeScene(std::unique_ptr<IScene> next, bool useSnapshot) {
 	// OS のカーソルを隠す・閉じ込める頼みも持ち越さない（したいシーンが自分で頼む。タイトルへ戻ったら矢印が出ない・外へ出られない、という戻し忘れが起きないように）
 	// 実際に放すのは、このフレームの終わり（WindowManager::UpdateCursor）
 	InputManager::ResetCursorRequests();
+	// パッドの振動も持ち越さない（PlayVibration・SetVibration の分も全部。実際に止まるのは、このフレームの終わり＝WindowManager::UpdateVibration）
+	InputManager::ResetVibration();
 	CameraSystem::ResetOutput(); // 前のシーンのカメラから補間しないように
 	const bool oldUsesFile = currentScene_ && currentScene_->GetSceneFile() != nullptr;
 	if (currentScene_) {
