@@ -65,12 +65,13 @@ void PlayerController::Update() {
 | `Start` | 最初の Update の前に1回（有効なときだけ） |
 | `Update` | 毎フレーム。シーンの `Update` の後、`SYSTEM(...)` の前（[1フレームの順番](01-Overview.md#1フレームの順番) の 3） |
 | `LateUpdate` | 毎フレーム。`SYSTEM(...)` の後（全部が動いた後にしたいこと） |
+| `Draw` | 毎フレーム、描画の依頼を積むとき（`Renderer::Draw〜` を呼ぶ所。[8章](08-Rendering.md#図形スプライト)）。**エディタの一時停止中・ゲームのポーズ中も呼ばれる**（Start の後だけ。エディタの停止中は呼ばれない）。値は動かさず、Update で作った値を描くだけにする |
 | `OnDestroy` | 消えるとき（Awake を呼んだ物だけ）。Component はまだ読める |
 | `OnCollision〜` / `OnTrigger〜` | Collider の当たり（[14章](14-MathCollision.md)） |
 | `OnHitDealt` / `OnHitTaken` / `OnBeforeHitTaken` | 攻撃の当たり（[25章](25-HitDamage.md)） |
 | `OnTimelineEvent` | Timeline のイベントトラックの時間になった（[21章](21-CurveTimeline.md)） |
 
-- エディタの一時停止中は呼ばれない。ゲームのポーズ中（`Time::SetGamePaused(true)`）は、**開いている UI Screen の中の Script だけ**呼ばれる（[13章](13-Time.md)）。
+- エディタの一時停止中は呼ばれない（`Draw` だけは呼ばれる。描画の依頼は1フレームで消えるので、Update で `Renderer` を呼ぶと止めた間に絵が消える）。ゲームのポーズ中（`Time::SetGamePaused(true)`）は、**開いている UI Screen の中の Script だけ**呼ばれる（[13章](13-Time.md)）。
 - `enabled = false` の間は Update などが呼ばれない（OnEnable・OnDisable は次の Update の前）。
 
 ## 使える物
@@ -97,6 +98,10 @@ class Enemy : public Script {
 
 void Enemy::Start() {
 	GetComponent<RigidbodyComponent>()->velocity = {}; // ✗ 同じフレームに AddComponent した Component はまだ無い（nullptr）
+}
+
+void Enemy::Update() {
+	Renderer::DrawSphere(config); // ✗ 描画の依頼は Draw() で積む（Update で積むと、一時停止中に消える）
 }
 ```
 

@@ -525,6 +525,35 @@ void Renderer::DrawCapsule(const CapsuleConfig& config) {
 	PushStaticMesh(config, PrimitiveMeshCache::Shape::Capsule, config.subdivision, worldMatrix);
 }
 
+// ===== 同じ形をたくさん =====
+// PushStaticMesh と同じ作り方で、行列だけを配列の数だけ持たせる（RenderQueue が全部を並べて1回の描画にする）
+void Renderer::DrawPrimitiveInstances(const PrimitiveInstancesConfig& config) {
+	if (config.worldMatrices.empty()) {
+		return;
+	}
+	const PrimitiveMeshCache::GpuMesh* mesh = instance_->primitiveMeshes_.Get(config.shape, config.subdivision);
+	if (mesh == nullptr) {
+		return; // 分割数が少なすぎて形にならない
+	}
+	// GPU に置いた形は半径 1（箱は1辺 2）なので、前から半分の大きさを掛けて、Scale 1 で直径・1辺が 1 になるようにする（Primitive Renderer と同じ）
+	// 行ベクトルなので「大きさ × ワールド」の順に掛ける（先に形を縮めてから、物の行列で置く）
+	constexpr float kUnitHalfSize = 0.5f;
+	const Matrix4x4 unitScale = MakeScaleMatrix({kUnitHalfSize, kUnitHalfSize, kUnitHalfSize});
+
+	// --- 見た目・描き方は1つ目の行列で作る（カメラとの距離もそれで測る）---
+	MeshRequest req = MakeMeshRequest(config, unitScale * config.worldMatrices.front(), BillboardMode::None);
+	req.isStatic = true;
+	req.vbv = mesh->vbv;
+	req.ibv = mesh->ibv;
+	req.indexCount = mesh->indexCount;
+	// --- 物ごとの行列（法線用の逆行列の転置も、ここで1つずつ作る）---
+	req.instanceTransforms.reserve(config.worldMatrices.size());
+	for (const Matrix4x4& world : config.worldMatrices) {
+		req.instanceTransforms.push_back(MakeObjectTransform(unitScale * world));
+	}
+	RenderQueue::Request(std::move(req));
+}
+
 
 //=============================================================================
 // Particle

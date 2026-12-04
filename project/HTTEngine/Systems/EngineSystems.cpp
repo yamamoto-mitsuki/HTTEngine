@@ -273,6 +273,7 @@ void EngineSystems::Draw(Camera* gameCamera, IBLEnvironment* gameEnvironment) {
 	ParticleSystem::Draw();                                   // パーティクル（Particle System Component）の描画。粒はビューごとのカメラへ VS で向ける
 	ElasticSurfaceSystem::Draw(gameCamera, gameEnvironment);  // 弾む面（厚みのある板と支柱）の描画
 	PrimitiveRenderSystem::Draw(gameCamera, gameEnvironment); // 決まった形（球・箱）の描画
+	ScriptSystem::Draw();                                     // Script の Draw（Script が自分で積む描画の依頼。一時停止中も呼ぶ）
 	PolygonShapeSystem::Draw(gameCamera, gameEnvironment);    // 多角形を押し出した形（足場）の描画
 	ArrowStripSystem::Draw(gameCamera, gameEnvironment);      // 向きを示す矢印の列の描画
 	DecalRenderSystem::Draw();                                // 箱の中の床・壁に塗る（Decal Renderer）の描画

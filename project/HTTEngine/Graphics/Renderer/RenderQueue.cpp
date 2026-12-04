@@ -39,6 +39,16 @@ uint64_t MakeBatchKey(const MeshRequest& req) {
 	hash = HashBytes(hash, req.materialData);
 	return hash;
 }
+
+// ===== 依頼の行列を、まとめて描く物の行列の後ろに足す =====
+// 行列の配列を持つ依頼（instanceTransforms）は全部、持たない依頼は objectTransformData の1つだけ
+void AppendTransforms(std::vector<ObjectTransformData>& transforms, const MeshRequest& req) {
+	if (req.instanceTransforms.empty()) {
+		transforms.push_back(req.objectTransformData);
+	} else {
+		transforms.insert(transforms.end(), req.instanceTransforms.begin(), req.instanceTransforms.end());
+	}
+}
 } // namespace
 
 
@@ -224,7 +234,7 @@ void RenderQueue::FlushMeshList(const std::vector<MeshRequest>& meshes, const st
 		// 並びは変えないので、半透明の奥から手前の順もそのまま（1回の描画の中も、インスタンスの番号の順に描かれる）
 		// 間にある「このビュー・パスで描かない物」は飛ばしてよい（描かないので順番に関わらない）
 		transforms.clear();
-		transforms.push_back(req.objectTransformData);
+		AppendTransforms(transforms, req);
 		size_t next = index + 1;
 		while (next < meshes.size()) {
 			const MeshRequest& other = meshes[next];
@@ -232,7 +242,7 @@ void RenderQueue::FlushMeshList(const std::vector<MeshRequest>& meshes, const st
 				if (!CanDrawInstanced(req, other)) {
 					break;
 				}
-				transforms.push_back(other.objectTransformData);
+				AppendTransforms(transforms, other);
 			}
 			++next;
 		}

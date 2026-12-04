@@ -18,7 +18,15 @@
 					"farZ": 1000.0,
 					"priority": 0,
 					"backgroundType": "SolidColor",
-					"backgroundColor": [0.05, 0.06, 0.08]
+					"backgroundColor": [0.05, 0.06, 0.08],
+					"gradientSkyColor": [0.36, 0.58, 0.86],
+					"gradientHorizonColor": [0.86, 0.9, 0.95],
+					"gradientGroundColor": [0.42, 0.4, 0.38],
+					"gradientHorizonWidth": 0.15,
+					"blendStyle": "Cut",
+					"blendTime": 1.0,
+					"blendEase": "InOutCubic",
+					"timeMode": "Game"
 				}
 			}
 		},
@@ -36,6 +44,11 @@
 				"Directional Light": {
 					"color": [1.0, 1.0, 1.0],
 					"intensity": 0.8,
+					"castsShadows": true,
+					"shadowMapSize": "Size2048",
+					"shadowDistance": 30.0,
+					"shadowStrength": 1.0,
+					"shadowBias": 0.05,
 					"showIcon": true,
 					"showRange": true
 				}
@@ -67,8 +80,18 @@
 					"roughness": 0.5,
 					"emissive": [0.0, 0.0, 0.0],
 					"emissiveIntensity": 1.0,
+					"toonShadeColor": [0.7, 0.65, 0.85],
+					"toonThreshold": 0.5,
+					"toonSoftness": 0.05,
+					"rimColor": [1.0, 1.0, 1.0],
+					"rimIntensity": 0.0,
+					"rimWidth": 0.3,
+					"rimSoftness": 0.05,
+					"rimLightMix": 1.0,
 					"outlineWidth": 0.0,
 					"outlineColor": [0.05, 0.05, 0.08],
+					"outlineBaseColorMix": 0.0,
+					"outlineKeepScreenWidth": true,
 					"receivesDecals": true,
 					"castsShadows": true
 				}
@@ -100,8 +123,18 @@
 					"roughness": 0.5,
 					"emissive": [0.0, 0.0, 0.0],
 					"emissiveIntensity": 1.0,
+					"toonShadeColor": [0.7, 0.65, 0.85],
+					"toonThreshold": 0.5,
+					"toonSoftness": 0.05,
+					"rimColor": [1.0, 1.0, 1.0],
+					"rimIntensity": 0.0,
+					"rimWidth": 0.3,
+					"rimSoftness": 0.05,
+					"rimLightMix": 1.0,
 					"outlineWidth": 0.0,
 					"outlineColor": [0.05, 0.05, 0.08],
+					"outlineBaseColorMix": 0.0,
+					"outlineKeepScreenWidth": true,
 					"receivesDecals": true,
 					"castsShadows": true
 				}
@@ -133,8 +166,18 @@
 					"roughness": 0.5,
 					"emissive": [0.0, 0.0, 0.0],
 					"emissiveIntensity": 1.0,
+					"toonShadeColor": [0.7, 0.65, 0.85],
+					"toonThreshold": 0.5,
+					"toonSoftness": 0.05,
+					"rimColor": [1.0, 1.0, 1.0],
+					"rimIntensity": 0.0,
+					"rimWidth": 0.3,
+					"rimSoftness": 0.05,
+					"rimLightMix": 1.0,
 					"outlineWidth": 0.004,
 					"outlineColor": [0.05, 0.05, 0.08],
+					"outlineBaseColorMix": 0.0,
+					"outlineKeepScreenWidth": true,
 					"receivesDecals": true,
 					"castsShadows": true
 				}
@@ -166,8 +209,18 @@
 					"roughness": 0.5,
 					"emissive": [0.0, 0.0, 0.0],
 					"emissiveIntensity": 1.0,
+					"toonShadeColor": [0.7, 0.65, 0.85],
+					"toonThreshold": 0.5,
+					"toonSoftness": 0.05,
+					"rimColor": [1.0, 1.0, 1.0],
+					"rimIntensity": 0.0,
+					"rimWidth": 0.3,
+					"rimSoftness": 0.05,
+					"rimLightMix": 1.0,
 					"outlineWidth": 0.004,
 					"outlineColor": [0.05, 0.05, 0.08],
+					"outlineBaseColorMix": 0.0,
+					"outlineKeepScreenWidth": true,
 					"receivesDecals": true,
 					"castsShadows": true
 				}
@@ -199,8 +252,18 @@
 					"roughness": 0.5,
 					"emissive": [0.0, 0.0, 0.0],
 					"emissiveIntensity": 1.0,
+					"toonShadeColor": [0.7, 0.65, 0.85],
+					"toonThreshold": 0.5,
+					"toonSoftness": 0.05,
+					"rimColor": [1.0, 1.0, 1.0],
+					"rimIntensity": 0.0,
+					"rimWidth": 0.3,
+					"rimSoftness": 0.05,
+					"rimLightMix": 1.0,
 					"outlineWidth": 0.0,
 					"outlineColor": [0.05, 0.05, 0.08],
+					"outlineBaseColorMix": 0.0,
+					"outlineKeepScreenWidth": true,
 					"receivesDecals": true,
 					"castsShadows": true
 				}
@@ -219,13 +282,19 @@
 				},
 				"PrimitiveInstancingTest": {
 					"Enabled": true,
+					"Use Entities": false,
 					"Rows": 40,
 					"Columns": 50,
 					"Spacing": 1.0,
 					"Row Rise": 0.25,
 					"Color Count": 4,
 					"Bob Height": 0.15,
-					"Bob Speed": 6.0
+					"Bob Speed": 6.0,
+					"Shading": "Toon",
+					"Surface": "Opaque",
+					"Alpha": 0.5,
+					"Outline Width": 0.0,
+					"Casts Shadows": true
 				}
 			}
 		}

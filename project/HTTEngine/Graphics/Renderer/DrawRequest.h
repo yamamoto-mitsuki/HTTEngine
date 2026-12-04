@@ -38,6 +38,7 @@ struct MeshRequest : DrawTarget {
 	
 	// --- ShaderとのBind情報として使う構造体 ---
 	ObjectTransformData objectTransformData; // 物ごとの行列（まとめて描くときは、まとめた物の分を並べて gObjectTransforms に入れる）
+	std::vector<ObjectTransformData> instanceTransforms; // 1つの依頼で同じ形をいくつも描くときの行列（Renderer::DrawPrimitiveInstances が入れる）。空なら objectTransformData の1つだけ
 	Material3dData materialData;
 	CameraData cameraData;
 	D3D12_GPU_VIRTUAL_ADDRESS iblParamsAddress = 0; 

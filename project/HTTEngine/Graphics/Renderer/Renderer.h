@@ -159,6 +159,30 @@ public:
 		bool isBillboard = false;                                  // 使わない（カプセルをカメラに向けても意味が無い）。PushStaticMesh が読むので置いてある
 	};
 
+	// --- 同じ形をたくさん描く設定（行列の配列を受け取り、1つの依頼にする）---
+	// 数千個の物を Entity ＋ Primitive Renderer で並べると、行列の更新・依頼の作成・Hierarchy の一覧が Entity の数だけ走って CPU が重くなる
+	// こちらは行列の配列だけを持てばよく、GPU では1回の描画（インスタンシング）になる
+	// 行列の大きさは Primitive Renderer の Transform と同じ：Scale 1 で、球は直径 1・円柱と筒は直径 1 高さ 1・カプセルは直径 1 高さ 2・箱は 1辺 1
+	// 見た目（色・マテリアルなど）は全部の物で同じ。物ごとに変えたいときは、見た目ごとに配列を分けて呼ぶ
+	struct PrimitiveInstancesConfig : DrawTarget {
+		PrimitiveMeshCache::Shape shape = PrimitiveMeshCache::Shape::Sphere; // 形
+		std::span<const Matrix4x4> worldMatrices;                  // 物ごとのワールド行列。DrawPrimitiveInstances の中で写すので、呼んだ後は消してよい
+		int subdivision = 16;                                      // 丸い形の周りの分割数（3 より少ないと描かない。箱では使わない）
+		Vector4 color = {1.0f, 1.0f, 1.0f, 1.0f};                  // 色
+		float alphaCutoff = 0.0f;                                  // これ以下のアルファのピクセルを捨てる
+		Transform uvTransform;                                     // UVの拡縮、回転、移動
+		uint32_t textureHandle = 0;                                // テクスチャハンドル
+		ShadingType shadingType = ShadingType::Unlit;              // シェーディング設定
+		BlendMode blendMode = BlendMode::Normal;                   // ブレンド設定（半透明は、依頼どうしは奥から手前に並ぶが、配列の中は並べ替えない）
+		RasterizerType rasterizerType = RasterizerType::SolidBack; // ラスタライザ設定
+		DepthMode depthMode = DepthMode::TestWrite;                // 深度設定
+		const MaterialParams* material = nullptr;                  // 光沢・金属感・自己発光など（nullptr なら既定の値。切り抜きは alphaCutoff の方を使う）
+		IBLEnvironment* env = nullptr;                             // 環境光（PBR に要る。無ければ PBR の代わりに Half Lambert で描く）
+		Camera* camera = nullptr;                                  // カメラ設定（半透明の並び順に使う。距離は配列の1つ目で測る）
+		bool receivesDecals = true;                                // false：デカールを受けない（不透明なときだけ効く）
+		bool castsShadows = true;                                  // false: 影を落とさない
+	};
+
 	// --- 3D矩形の描画設定 ---
 	// 空間に大きさ1*1の板を設置する
 	struct Rect3dConfig : DrawTarget {
@@ -512,6 +536,12 @@ public:
 	/// 3Dカプセルの描画リクエストを追加する
 	/// </summary>
 	static void DrawCapsule(const CapsuleConfig& config);
+
+	/// <summary>
+	/// 同じ形を、行列の配列の数だけ描く依頼を1つ追加する（GPU では1回の描画にまとまる）
+	/// <para>配列が空・形を作れない分割数のときは何もしない</para>
+	/// </summary>
+	static void DrawPrimitiveInstances(const PrimitiveInstancesConfig& config);
 
 	/// <summary>
 	/// AABBの描画リクエストを追加する

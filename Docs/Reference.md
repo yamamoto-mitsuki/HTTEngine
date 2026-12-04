@@ -14,7 +14,7 @@
 | **自分の Component を書く（`COMPONENT` / `SYSTEM`）**・`ui.Field` で書ける物・**マウスを乗せると出る説明（項目・enum の選択肢・Component・カテゴリ）** | [05 ゲーム固有 Component](Reference/05-GameComponent.md) |
 | **敵が複数いるときのフラグの持ち方**（状態を Component・Script・System のどこに置くか） | [06 状態をどこに置くか](Reference/06-StatePlacement.md) |
 | 位置・回転（クォータニオンと角度）・親子（**見た目を変えずに親を付け替える**） | [07 Transform](Reference/07-Transform.md) |
-| モデルを出す・マテリアルの上書き・**モデル無しで球・箱を出す**・足場の形・**床・壁に塗る（Decal）**・霧・被写界深度・ブルーム・トーンマップ・色の調整・図形とスプライト | [08 描画](Reference/08-Rendering.md) |
+| モデルを出す・マテリアルの上書き・**モデル無しで球・箱を出す**・足場の形・**床・壁に塗る（Decal）**・霧・被写界深度・ブルーム・トーンマップ・色の調整・図形とスプライト・**同じ形を何千個も描く（DrawPrimitiveInstances）** | [08 描画](Reference/08-Rendering.md) |
 | ライト・**影（平行光源の影・物が影を落とすか）**・**環境光（空の光の強さ）** | [09 ライト](Reference/09-Light.md) |
 | **カメラを置く・切り替える・追いかける・回り込む（ロックオン）・揺らす・カメラから見た向きで動かす** | [10 カメラ](Reference/10-Camera.md) |
 | キー・マウス・パッド（**Game ビューのマウス位置・移動の入力**。カメラから見た向きへ直すのは 10 章）・**パッドの振動（秒で止まる・重ねる）**・**Action の名前で読む入力（`GameInput`）・キーコンフィグ・2人で遊ぶ** | [11 入力](Reference/11-Input.md) |
@@ -28,7 +28,7 @@
 | まだ無い物 | [19 まだ無い物](Reference/19-NotYet.md) |
 | UI の図形（Vector Shape）・線（Polyline）・切り抜き（UI Mask）・模様・文字（Text）・画面の比率と黒帯・**UI をワールドの物に重ねる（UI World Follow）**・**ポーズ画面・クリア画面（UI Screen）**・UI State | [20 UI](Reference/20-UI.md) |
 | 時間で値を変えるカーブ（Curve）・時間に沿って動かす（Timeline。値・イベント・カメラ・振動のトラック） | [21 カーブと Timeline](Reference/21-CurveTimeline.md) |
-| **Script を書く（`SCRIPT`・Awake / Start / Update・`Fields`・GameObject）**・COMPONENT / SYSTEM との使い分け | [22 Script](Reference/22-Script.md) |
+| **Script を書く（`SCRIPT`・Awake / Start / Update / Draw・`Fields`・GameObject）**・COMPONENT / SYSTEM との使い分け | [22 Script](Reference/22-Script.md) |
 | **アニメーションを流す（Animator・名前で選ぶ・`AnimationSystem::Play`）** | [23 アニメーション](Reference/23-Animation.md) |
 | **骨に付ける（Bone Attach。手に剣を持たせる・骨に当たりを付ける）** | [23 アニメーション](Reference/23-Animation.md) |
 | **キャラを歩かせる（Character Controller）**・坂・段・ジャンプ・地面にいるか | [24 Character Controller](Reference/24-CharacterController.md) |

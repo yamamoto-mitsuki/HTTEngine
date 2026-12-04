@@ -64,6 +64,7 @@ public:
 	virtual void Start() {}      // 最初の Update の前に1回（有効なときだけ）
 	virtual void Update() {}     // 毎フレーム（SYSTEM(...) より前）
 	virtual void LateUpdate() {} // 毎フレーム（SYSTEM(...) の後。カメラの追いかけなど、全部が動いた後にしたいこと）
+	virtual void Draw() {}       // 毎フレーム、描画の依頼を積むとき（Renderer::Draw〜 を呼ぶ所）。一時停止中・ゲームのポーズ中も呼ぶ（依頼は1フレームで消えるので、Update で積むと止めた間に消える）。値は変えない
 	virtual void OnDisable() {}  // 無効になったとき・消える前
 	virtual void OnDestroy() {}  // 消えるとき（Awake を呼んだ物だけ）。Component はまだ読める
 

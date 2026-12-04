@@ -20,7 +20,7 @@ struct HitInfo;
 /// <para>Script は仮想関数や std::vector を持つので、データの Component の置き場所（ComponentStorage）には入れられない。
 /// ここが Entity ごとに unique_ptr で持つ（AudioSource と鳴っている音、Trail と点の列と同じ「System が実体を持つ」形）</para>
 /// <para>Undo・保存・Play / Stop・コピーは、Script::Fields に書いた項目を JSON の文字にして写す</para>
-/// <para>呼ぶのは再生中だけ（停止中・一時停止中は呼ばない。Unity と同じ）</para>
+/// <para>呼ぶのは再生中だけ（停止中・一時停止中は呼ばない。Unity と同じ）。Draw だけは描画の依頼なので、一時停止中も呼ぶ</para>
 /// </summary>
 class ScriptSystem {
 public:
@@ -46,6 +46,9 @@ public:
 	static void Update(EntityFilter filter = nullptr);
 	// LateUpdate。SYSTEM(...) の後（filter は Update と同じ）
 	static void LateUpdate(EntityFilter filter = nullptr);
+	// Draw。描画の依頼を積む所（EngineSystems::Draw から）。動いている（Start を呼んだ）Script だけ呼ぶ
+	// 依頼は1フレームで消えるので、一時停止中・ゲームのポーズ中も絞り込まずに呼ぶ（止まっていても描く）。エディタの停止中は Start 前なので呼ばれない
+	static void Draw();
 	// Destroy(Script) の予約を反映する（OnDisable・OnDestroy を呼んでから消す）。EntityManager::FlushDestroy の前に呼ぶ
 	static void FlushDestroy();
 

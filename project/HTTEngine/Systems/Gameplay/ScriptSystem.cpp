@@ -246,6 +246,17 @@ void ScriptSystem::LateUpdate(EntityFilter filter) {
 	}
 }
 
+void ScriptSystem::Draw() {
+	// 呼んだ先で Script が増えても大丈夫なように、添字で回す（Update と同じ）
+	const size_t count = scripts.size();
+	for (size_t i = 0; i < count; ++i) {
+		Script& script = *scripts[i];
+		if (IsRunning(script)) {
+			script.Draw();
+		}
+	}
+}
+
 // ===== entity に付いている動いている Script 全部の OnTimelineEvent を呼ぶ（TimelineSystem から）=====
 void ScriptSystem::SendTimelineEvent(Handle<Entity> entity, const TimelineEvent& event) {
 	// 呼んだ先で Script が増えても大丈夫なように、添字で回す（Update と同じ）

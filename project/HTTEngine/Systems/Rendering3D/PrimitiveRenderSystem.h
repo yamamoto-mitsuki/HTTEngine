@@ -36,7 +36,7 @@ public:
 	static void DescribeMaterial(ComponentUI& ui, PrimitiveMaterial& material, std::string_view keyPrefix);
 
 	/// <summary>
-	/// 描く Config（MeshConfig・SphereConfig・OBBConfig・CylinderConfig・CapsuleConfig）に、見た目の値を入れる
+	/// 描く Config（MeshConfig・SphereConfig・OBBConfig・CylinderConfig・CapsuleConfig・PrimitiveInstancesConfig）に、見た目の値を入れる
 	/// <para>光沢などは material の中を指す（写さない）ので、material は Renderer の Draw〇〇 を呼び終わるまで消さない</para>
 	/// </summary>
 	template<class TConfig> static void ApplyMaterial(TConfig& config, const PrimitiveMaterial& material, IBLEnvironment* environment) {

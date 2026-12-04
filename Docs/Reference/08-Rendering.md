@@ -129,6 +129,7 @@ renderer.material.outline.baseColorMix = 1.0f; // 物の色の濃い線にする
 - 大きさは Transform の Scale。Collider の初期値（球の半径 0.5・箱の 1×1×1・カプセルの半径 0.5 で高さ 2）と同じ大きさなので、Scale だけ変えれば見た目と当たりがそろう。
 - **たくさん並べても重くなりにくい**。形の頂点は初めて使うときに1回だけ GPU に送り、後は使い回す（毎フレーム送らない）。さらに、**同じ Shape・同じ Material（全部の値が同じ）** の物は、何個あっても1回の描画にまとまる（インスタンシング。違うのは位置・向き・大きさだけでよい）。群衆などで色を何通りかに分けるなら、色の数だけの描画で済む。Stats の Draw Calls で確かめられる。例は Sandbox の `PrimitiveInstancingTest` シーン。
   - まとまらない物：Material の値が1つでも違う物（色を1体ずつ少しずつ変えると、1体ずつの描画になる）・Surface が Transparent・Additive の物は、カメラから遠い順に並べた結果、隣どうしになった物だけまとまる。
+  - ただし GPU が1回でも、**CPU は Entity の数だけ重くなる**（行列の更新・描画の依頼・Hierarchy の一覧）。数千個を超える群衆・弾・粒のような物は、Entity にせずに行列の配列で `Renderer::DrawPrimitiveInstances` を呼ぶ（下の「図形・スプライト」）。
 - 円柱・筒の側面のテクスチャは、U が周り（1 周で 0〜1）、V が高さ（上が 0・下が 1）。筒を `Additive`・`Unlit` にして、上が黒・下が明るい縦のグラデーション（ギザギザでもよい）を貼ると、下が明るく上へ消えていく光の壁になる（加算では黒が透明と同じに見える）。広がる輪（衝撃波）にするときは Scale の X・Z を大きくする。床に立てるときは、真ん中が原点なので Position の Y を高さの半分だけ上げる。例は Sandbox の `ShockwaveTest` シーン。
 - 見た目（`PrimitiveMaterial`）は Elastic Surface の板・支柱と同じ物。PBR は、シーンが環境光を持っていれば（`IScene::GetEnvironment`。DefaultScene は持っている）そのまま、無ければ Half Lambert で描かれる。
 - コードで作るなら `PrimitiveRendererComponent renderer; renderer.shape = PrimitiveShape::Sphere; renderer.material.color = {1, 0, 0, 1}; gameObject.AddComponent(renderer);`（`GameComponent.h` に入っている）。何個も作るなら Prefab の方が楽（[3. Entity](03-Entity.md#prefab同じ-entity-を何個でも作る)）。
@@ -261,7 +262,7 @@ renderer.material.outline.baseColorMix = 1.0f; // 物の色の濃い線にする
 
 ## 図形・スプライト
 
-Entityにしないその場限りの描画は `Renderer` を直接呼ぶ（`Draw()` の中で）。
+Entityにしないその場限りの描画は `Renderer` を直接呼ぶ（シーンの `Draw()`・Script の `Draw()` の中で。[22章](22-Script.md)）。
 
 ```cpp
 Renderer::SphereConfig config;
@@ -275,13 +276,69 @@ Renderer::DrawSphere(config);
 
 どの `***Config` も `transform`（拡縮・回転・移動）・`color`・`textureHandle`・`shadingType`・`blendMode` を同じ名前で持つ。
 
-`DrawModel` / `DrawSprite` / `DrawSprite3d` / `DrawTriangle` / `DrawSphere` / `DrawCylinder` / `DrawCapsule` / `DrawAABB` / `DrawOBB` / `DrawLines` / `DrawRect3d` / `DrawQuad2d` / `DrawQuad3d` / `DrawParticle` / **`DrawMesh`** がある（ほかに Text・UI・デカール用の `DrawText2d` / `DrawVectorShape` / `DrawPolyline` / `DrawDecal` もあるが、ふつうは Component で描く）。
+`DrawModel` / `DrawSprite` / `DrawSprite3d` / `DrawTriangle` / `DrawSphere` / `DrawCylinder` / `DrawCapsule` / `DrawPrimitiveInstances` / `DrawAABB` / `DrawOBB` / `DrawLines` / `DrawRect3d` / `DrawQuad2d` / `DrawQuad3d` / `DrawParticle` / **`DrawMesh`** がある（ほかに Text・UI・デカール用の `DrawText2d` / `DrawVectorShape` / `DrawPolyline` / `DrawDecal` もあるが、ふつうは Component で描く）。
 
 - `Renderer::DrawLines` の線は、3D の絵（HDR）に描くので、ブルーム・トーンマップ・色の調整を受ける。デバッグの線を**選んだ色のまま**見たいときは `config.isGizmo = true`（ポストエフェクトの後に描く。物の後ろは描かない。`depthMode = DepthMode::Disable` なら物の後ろでも見える）。エンジンのギズモ（Collider・Hit Shape など）は全部 `isGizmo`。
 
 `DrawMesh` は頂点と番号を自分で並べる形（毎フレーム形が変わる物。軌跡の帯は Trail がこれで描いている）。頂点はワールド座標、既定は両面描き。
 
 - `DrawSphere` / `DrawCylinder` / `DrawCapsule` / `DrawAABB` / `DrawOBB` の形は GPU に置いたまま使い回すので、毎フレーム何千個呼んでもよい。同じ形・同じ見た目（色・テクスチャ・Shading・`material` の値が全部同じ）なら1回の描画にまとまる。`DrawMesh`・`DrawTriangle`・`DrawQuad3d` などは頂点を毎回送るので、たくさん描くなら上の形を使う。
+
+### 同じ形をたくさん描く（DrawPrimitiveInstances）
+
+数千〜数万個の同じ形（群衆・弾・飾りの粒など）は、Entity にせず、**行列の配列を持って `Renderer::DrawPrimitiveInstances` を1回呼ぶ**。依頼は1つ、GPU でも1回の描画（インスタンシング）になる。Entity ＋ Primitive Renderer で並べると、GPU は1回にまとまっても、CPU が Entity の数だけ重くなる（行列の更新・依頼の作成・Hierarchy の一覧。1 万個で Update が 50ms を超える）。
+
+- 形は `PrimitiveMeshCache::Shape`（`Sphere`・`Cylinder`・`Tube`・`Capsule`・`Box`）。
+- 行列の大きさの決まりは Primitive Renderer の Transform と同じ：Scale 1 で、球は直径 1・円柱と筒は直径 1 高さ 1・カプセルは直径 1 高さ 2・箱は 1辺 1。
+- 見た目は全部の物で同じ。物ごとに色を変えたいときは、色ごとに配列を分けて呼ぶ（色の数だけの描画）。見た目の項目は `SphereConfig` と同じ名前なので、`PrimitiveRenderSystem::ApplyMaterial(config, material, environment)` で `PrimitiveMaterial`（Primitive Renderer と同じ見た目）を入れられる。
+- `worldMatrices` は中で写すので、呼んだ後に配列を消してよい。
+- 影・輪郭線・深度プリパス・半透明も、ふつうの形と同じように描かれる。半透明は、依頼どうしは奥から手前に並ぶが、**配列の中は並べ替えない**（重なりが気になるなら、渡す前にカメラから遠い順に並べる）。
+- Entity が無いので、クリックで選ぶ・Hierarchy に出す・Collider を付ける、はできない。それが要る物は Entity のまま。
+- 例は Sandbox の `PrimitiveInstancingTest` シーン（`Use Entities` で Entity で並べる形と比べられる）。
+
+```cpp
+// ○ 良い例：行列の配列を持ち、Update で動かし、Draw で1回渡す
+class Crowd : public Script {
+public:
+	void Update() override {
+		matrices_.clear(); // clear は確保した場所を残すので、毎フレーム確保し直さない
+		for (const Vector3& position : positions_) {
+			matrices_.push_back(MakeScaleMatrix({0.5f, 0.9f, 0.5f}) * MakeTranslateMatrix(position)); // 行ベクトルなので「大きさ × 位置」
+		}
+	}
+	void Draw() override {
+		Renderer::PrimitiveInstancesConfig config;
+		config.shape = PrimitiveMeshCache::Shape::Capsule;
+		config.worldMatrices = matrices_;
+		config.color = {0.85f, 0.25f, 0.25f, 1.0f};
+		config.shadingType = ShadingType::HalfLambert;
+		config.camera = CameraSystem::GetMainCamera();
+		Renderer::DrawPrimitiveInstances(config); // 何千個でも依頼は1つ
+	}
+private:
+	std::vector<Vector3> positions_;
+	std::vector<Matrix4x4> matrices_;
+};
+```
+
+```cpp
+// ✗ だめな例
+void Crowd::Start() {
+	for (int i = 0; i < 10000; ++i) {
+		GameObject member = GameObject::Create("Member", gameObject); // ✗ 数千個を Entity ＋ Primitive Renderer で並べる（CPU が Entity の数だけ重い）
+		member.AddComponent(renderer);
+	}
+}
+void Crowd::Draw() {
+	for (const Matrix4x4& matrix : matrices_) {
+		config.worldMatrices = std::span(&matrix, 1);
+		Renderer::DrawPrimitiveInstances(config); // ✗ 1個ずつ呼ぶ（依頼が1万個になる。1回でまとめて渡す）
+	}
+}
+void Crowd::Update() {
+	Renderer::DrawPrimitiveInstances(config); // ✗ Update で積む（一時停止中に Update が止まって消える。Draw で積む）
+}
+```
 
 ```cpp
 std::vector<Vertex3dData> vertices = {
