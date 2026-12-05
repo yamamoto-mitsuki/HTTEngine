@@ -167,15 +167,15 @@ Sandbox：`resources/shaders/` に色反転・流れる縞の2つの `.shader`�
 - Debug・Release でビルドが通る。→ 済み（どちらもエラー 0・警告 0）。
 - 手で確かめること（Sandbox の `CustomPostEffectTest`。エディタは前回開いたシーンから始まるので、`Parameters/Editor/LastScene.json` をこのシーンにしてある）：
 
-| 確かめること | やり方 | 結果 |
+| 確かめること | やり方 | 結果（12-06 ユーザーが手で確認） |
 |---|---|---|
-| Game ビューに掛かり、Scene ビューに掛からない | 開いたまま見る（Game は色が反転して水色の縞が流れる。Scene はふつう） | |
-| 停止中も Game ビューに掛かる | 開いたまま（停止中）。縞は止まらない時間で流れる | |
-| Weight 0 で消える | `Post Invert`・`Post Stripes` の Weight を 0 にする | |
-| Order の順に重なる | `Post Stripes` の Order を -1 にする（縞 → 反転になり、縞の色が反転して橙っぽくなる） | |
-| 深度が読める | `PostStripes.material` の Sky Only を入れる（縞が空だけに出る） | |
-| Script から Weight を書ける | Play（`Post Invert` の Weight が 0〜1 を行き来する） | |
-| レンズの上乗せが Game ビューに掛かる | Play（`PostEffectTest` の Radial Blur 0.08 を毎フレーム書く。Game ビューが中心へ流れる。Scene ビューはレンズを掛けないので変わらない） | |
+| Game ビューに掛かり、Scene ビューに掛からない | 開いたまま見る（Game は色が反転して水色の縞が流れる。Scene はふつう） | OK |
+| 停止中も Game ビューに掛かる | 開いたまま（停止中）。縞は止まらない時間で流れる | OK |
+| Weight 0 で消える | `Post Invert`・`Post Stripes` の Weight を 0 にする | OK |
+| Order の順に重なる | `Post Stripes` の Order を -1 にする（縞 → 反転になり、縞の色が反転して橙っぽくなる） | OK |
+| 深度が読める | `PostStripes.material` の Sky Only を入れる（縞が空だけに出る） | OK |
+| Script から Weight を書ける | Play（`Post Invert` の Weight が 0〜1 を行き来する） | OK |
+| レンズの上乗せが Game ビューに掛かる | Play（`PostEffectTest` の Radial Blur 0.08 を毎フレーム書く。Game ビューが中心へ流れる。Scene ビューはレンズを掛けないので変わらない） | OK |
 - `Docs/Reference/08-Rendering.md` に「自分のポストエフェクト（Post Effect Renderer）」の節、`Docs/Reference.md` の 08 の行に言葉を足す。
 
 ## 6. 決めたこと（12-06 に、3つとも案のとおり）
