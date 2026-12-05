@@ -230,8 +230,13 @@ void BloomPass::Composite(RenderTexture& scene, float width, float height) {
 		p.addIndex = up_[0]->GetSRVSlot();
 		BindAndDraw(compositePSO_.Get(), p);
 	}
+}
 
-	// 上乗せ分は使ったら消す
+//=============================================================================
+// 上乗せを消す（1フレームのビューを全部描いた後に、PostProcess::EndFrame から1回だけ）
+//=============================================================================
+// ビューごとに消すと、先に描くビュー（エディタの Scene ビュー）で消えて、後のビュー（Game ビュー）に届かない
+void BloomPass::ClearAdditions() {
 	addIntensity = 0.0f;
 	addThreshold = 0.0f;
 }

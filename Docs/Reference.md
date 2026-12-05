@@ -14,7 +14,7 @@
 | **自分の Component を書く（`COMPONENT` / `SYSTEM`）**・`ui.Field` で書ける物・**マウスを乗せると出る説明（項目・enum の選択肢・Component・カテゴリ）** | [05 ゲーム固有 Component](Reference/05-GameComponent.md) |
 | **敵が複数いるときのフラグの持ち方**（状態を Component・Script・System のどこに置くか） | [06 状態をどこに置くか](Reference/06-StatePlacement.md) |
 | 位置・回転（クォータニオンと角度）・親子（**見た目を変えずに親を付け替える**） | [07 Transform](Reference/07-Transform.md) |
-| モデルを出す・マテリアルの上書き・**モデル無しで球・箱を出す**・足場の形・**床・壁に塗る（Decal）**・霧・被写界深度・ブルーム・トーンマップ・色の調整・図形とスプライト・**同じ形を何千個も描く（DrawPrimitiveInstances）** | [08 描画](Reference/08-Rendering.md) |
+| モデルを出す・マテリアルの上書き・**モデル無しで球・箱を出す**・足場の形・**床・壁に塗る（Decal）**・霧・被写界深度・ブルーム・トーンマップ・色の調整・**自分のポストエフェクト（Post Effect Renderer・category: PostEffect の Shader）**・図形とスプライト・**同じ形を何千個も描く（DrawPrimitiveInstances）** | [08 描画](Reference/08-Rendering.md) |
 | ライト・**影（平行光源の影・物が影を落とすか）**・**環境光（空の光の強さ）** | [09 ライト](Reference/09-Light.md) |
 | **カメラを置く・切り替える・追いかける・回り込む（ロックオン）・揺らす・カメラから見た向きで動かす** | [10 カメラ](Reference/10-Camera.md) |
 | キー・マウス・パッド（**Game ビューのマウス位置・移動の入力**。カメラから見た向きへ直すのは 10 章）・**パッドの振動（秒で止まる・重ねる）**・**Action の名前で読む入力（`GameInput`）・キーコンフィグ・2人で遊ぶ** | [11 入力](Reference/11-Input.md) |

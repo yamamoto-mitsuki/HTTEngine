@@ -882,6 +882,9 @@
     <ClCompile Include="HTTEngine\Systems\Rendering3D\DecalRenderSystem.cpp">
       <Filter>HTTEngine\Systems\Rendering3D</Filter>
     </ClCompile>
+    <ClCompile Include="HTTEngine\Systems\Rendering3D\PostEffectRenderSystem.cpp">
+      <Filter>HTTEngine\Systems\Rendering3D</Filter>
+    </ClCompile>
     <ClCompile Include="HTTEngine\Systems\Rendering3D\DepthOfFieldSystem.cpp">
       <Filter>HTTEngine\Systems\Rendering3D</Filter>
     </ClCompile>
@@ -1124,6 +1127,9 @@
       <Filter>HTTEngine\Components\Rendering3D</Filter>
     </ClInclude>
     <ClInclude Include="HTTEngine\Components\Rendering3D\DecalRendererComponent.h">
+      <Filter>HTTEngine\Components\Rendering3D</Filter>
+    </ClInclude>
+    <ClInclude Include="HTTEngine\Components\Rendering3D\PostEffectRendererComponent.h">
       <Filter>HTTEngine\Components\Rendering3D</Filter>
     </ClInclude>
     <ClInclude Include="HTTEngine\Components\Rendering3D\DepthOfFieldComponent.h">
@@ -1834,6 +1840,9 @@
     <ClInclude Include="HTTEngine\Systems\Rendering3D\DecalRenderSystem.h">
       <Filter>HTTEngine\Systems\Rendering3D</Filter>
     </ClInclude>
+    <ClInclude Include="HTTEngine\Systems\Rendering3D\PostEffectRenderSystem.h">
+      <Filter>HTTEngine\Systems\Rendering3D</Filter>
+    </ClInclude>
     <ClInclude Include="HTTEngine\Systems\Rendering3D\DepthOfFieldSystem.h">
       <Filter>HTTEngine\Systems\Rendering3D</Filter>
     </ClInclude>
@@ -2102,6 +2111,9 @@
       <Filter>HTTEngine\Shader\Data\Post</Filter>
     </None>
     <None Include="HTTEngine\Shader\Data\Post\Lens.PS.shader">
+      <Filter>HTTEngine\Shader\Data\Post</Filter>
+    </None>
+    <None Include="HTTEngine\Shader\Data\Post\PostEffect.hlsli.shader">
       <Filter>HTTEngine\Shader\Data\Post</Filter>
     </None>
     <None Include="HTTEngine\Shader\Data\Post\ToneMap.hlsli.shader">

@@ -322,7 +322,8 @@ void WindowManager::PostRenderAll() {
 	}
 #endif
 
-	RenderQueue::Clear(); // PrimitiveRendererリクエストをクリア
+	RenderQueue::Clear();     // PrimitiveRendererリクエストをクリア
+	SceneRenderer::EndFrame(); // ブルーム・レンズの上乗せを消す（全部のウィンドウ・ビューを描いた後に1回だけ）
 
 	// プロジェクト側で追加した後処理を実行
 	for (const auto& cb : framEndCallbacks_) {

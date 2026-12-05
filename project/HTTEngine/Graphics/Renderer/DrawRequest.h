@@ -68,6 +68,19 @@ struct DecalRequest : DrawTarget {
 	std::vector<std::byte> drawData;          // gDrawData の中身（描き手の値。形など。描き手が無い物は空）
 };
 
+// ===== 自分のポストエフェクト（画面全体に、前の段までの絵を読んで描く）=====
+// Shader・gMaterial の中身は、マテリアルから作る（Renderer::DrawPostEffect が MaterialManager::Resolve で作る）
+// 描くときの状態（重ね方・裏面・深度）は持たない。描く先は毎回まっさらな作業用の絵なので、いつも重ねずに上書きする
+struct PostEffectRequest : DrawTarget {
+	uint32_t programId = 0; // 描画プログラムの番号（category が PostEffect の Shader）
+	int order = 0;          // 掛ける順（小さい方から先に掛ける）
+	float weight = 1.0f;    // 強さ（0〜1。gPostEffect.weight）
+	float time = 0.0f;      // 秒（gPostEffect.time）
+
+	// --- Shaderとのバインド情報 ---
+	std::vector<std::byte> materialConstants; // gMaterial の中身（マテリアルの値。空なら結ばない）
+};
+
 
 // ===== パーティクル =====
 struct ParticleRequest : DrawTarget {

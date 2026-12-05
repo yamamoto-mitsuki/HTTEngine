@@ -52,6 +52,8 @@ public:
 	static void Release();
 	static void InitializeSkybox();
 	static void InitializePost(uint32_t width, uint32_t height);
+	// フレームの終わり（全部のウィンドウ・ビューを描いた後に1回だけ。WindowManager::PostRenderAll から）
+	static void EndFrame();
 
 	// --- camera視点で targetにシーン1回分を描く ---
 	// Textureに描く（options：このビューだけ霧・被写界深度・グリッドを切るとき）

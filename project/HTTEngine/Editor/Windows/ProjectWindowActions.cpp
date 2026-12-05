@@ -166,7 +166,7 @@ void ProjectWindow::DrawCreateMenu() {
 		if (ImGui::MenuItem("Material")) {
 			CreateAssetFile("NewMaterial", MaterialManager::kFileExtension, &MaterialManager::CreateNewFile);
 		}
-		ImGui::SetItemTooltip("今のフォルダに作ります（Shader と値。Decal Renderer・Hitbox Telegraph の Material で選ぶ）");
+		ImGui::SetItemTooltip("今のフォルダに作ります（Shader と値。Decal Renderer・Hitbox Telegraph・Post Effect Renderer の Material で選ぶ）");
 		// Timeline
 		if (ImGui::MenuItem("Timeline")) {
 			CreateAssetFile("NewTimeline", TimelineManager::kFileExtension, &TimelineManager::CreateNewFile);

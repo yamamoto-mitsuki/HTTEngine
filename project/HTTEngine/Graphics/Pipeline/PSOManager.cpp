@@ -62,6 +62,7 @@ RenderTextureFormat GetTargetFormat(DrawCategory category) {
 	case DrawCategory::Particle:
 	case DrawCategory::Line:
 	case DrawCategory::Decal:
+	case DrawCategory::PostEffect: // トーンマップの前（この後のレンズで、露出・トーンマップを掛ける）
 		return RenderTextureFormat::HDR;
 	case DrawCategory::Sprite:
 	case DrawCategory::Text:
@@ -245,8 +246,12 @@ D3D12_GRAPHICS_PIPELINE_STATE_DESC PSOManager::MakePSO(const PSOKey& key, std::v
 	// 描画先
 	desc.NumRenderTargets = isDepthOnly ? 0 : 1;
 	desc.RTVFormats[0] = isDepthOnly ? DXGI_FORMAT_UNKNOWN : RenderTexture::ToDXGIFormat(GetTargetFormat(p.category));
-	// 深度
-	desc.DSVFormat = (key.pass == MeshPass::ShadowCaster) ? ShadowMap::kDepthFormat : DXGI_FORMAT_D24_UNORM_S8_UINT;
+	// 深度（ポストエフェクトの描く先は、深度を持たない作業用の絵）
+	if (p.category == DrawCategory::PostEffect) {
+		desc.DSVFormat = DXGI_FORMAT_UNKNOWN;
+	} else {
+		desc.DSVFormat = (key.pass == MeshPass::ShadowCaster) ? ShadowMap::kDepthFormat : DXGI_FORMAT_D24_UNORM_S8_UINT;
+	}
 	desc.SampleDesc.Count = 1;
 	desc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 	return desc;

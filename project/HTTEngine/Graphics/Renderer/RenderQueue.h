@@ -46,6 +46,7 @@ public:
 	static void Request(PolylineRequest&& req);
 	static void Request(ParticleRequest&& req);
 	static void Request(DecalRequest&& req);
+	static void Request(PostEffectRequest&& req);
 
 	// ---  発行 ---
 	static void Flush2d(const std::wstring& windowTitle);
@@ -64,7 +65,12 @@ public:
 	static void FlushDecal(const std::wstring& windowTitle, D3D12_GPU_VIRTUAL_ADDRESS cameraCB, uint32_t depthIndex);
 	// デカールを積んだか（無ければ、深度を読む状態に切り替えなくてよい）
 	static bool HasDecal();
-	
+	// 自分のポストエフェクトのうち、このビュー（windowTitle）で掛ける物を、掛ける順（Order の小さい順）に out へ並べる（out は中身を入れ替える）
+	// 指す先は、フレームの終わり（Clear）まで使える
+	static void GatherPostEffects(const std::wstring& windowTitle, std::vector<const PostEffectRequest*>& out);
+	// 自分のポストエフェクトを1つ掛ける（描画先は呼び出し側が張っておく。frame の weight・time は req の物を入れる）
+	static void FlushPostEffect(const PostEffectRequest& req, const PostEffectFrameData& frame, D3D12_GPU_VIRTUAL_ADDRESS cameraCB);
+
 	// フレーム末にクリア
 	static void Clear();
 	// この後に描くビューで、その層（DrawLayer）の物を描くか（エディタのグリッドを Game ビューだけ消す、など）
@@ -103,6 +109,8 @@ private:
 	std::vector<LineRequest> lineRequests_;
 	std::vector<LineRequest> gizmoLineRequests_; // ギズモの線（ポストエフェクトの後に描く）
 	std::vector<DecalRequest> decalRequests_;
+	std::vector<PostEffectRequest> postEffectRequests_;
+	bool isPostEffectSorted_ = false; // postEffectRequests_ を掛ける順に並べ終えたか（ビューごとに並べ直さない）
 	std::array<bool, magic_enum::enum_count<DrawLayer>()> isLayerVisible_{}; // 層ごとに、今のビューで描くか（番号は DrawLayer の順。magic_enum::enum_count で層の数を数える）
 	bool isSceneHiddenVisible_ = true; // 目で隠した物を、今のビューで描くか（Scene ビューだけ false）
 };

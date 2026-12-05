@@ -437,6 +437,17 @@ public:
 		int order = 0;                             // 重なったときの順（小さい方が先＝下）
 	};
 
+	//=============================================================================
+	// PostEffect
+	//=============================================================================
+	// --- 自分のポストエフェクト（ブルームの後・レンズの前に、画面全体へ掛ける。Game ビュー・製品版だけ）---
+	struct PostEffectConfig : DrawTarget {
+		uint32_t material = 0; // マテリアル（MaterialManager::Load の番号。Shader の #PROGRAM の category が PostEffect の物）
+		float weight = 1.0f;   // 強さ（0〜1。0 なら積まない。Shader の gPostEffect.weight・マテリアルの Curve の横軸）
+		int order = 0;         // 掛ける順（小さい方から先に掛ける）
+		float time = 0.0f;     // 秒（Shader の gPostEffect.time）
+	};
+
 	// コピー・ムーブ禁止
 	Renderer(const Renderer&) = delete;
 	Renderer& operator=(const Renderer&) = delete;
@@ -564,6 +575,12 @@ public:
 	/// <para>マテリアルが無い・Shader が Decal の物でないときは描かない（警告は1回だけ）</para>
 	/// </summary>
 	static void DrawDecal(const DecalConfig& config, std::span<const std::byte> drawData = {});
+
+	/// <summary>
+	/// 自分のポストエフェクトを掛ける（ブルームの後・レンズの前。HDR の絵を読んで HDR の絵へ描く）
+	/// <para>Weight が 0 以下・マテリアルが無いときは何もしない。Shader が PostEffect の物でないときは描かない（警告は1回だけ）</para>
+	/// </summary>
+	static void DrawPostEffect(const PostEffectConfig& config);
 
 	/// <summary>
 	/// このフレームで使うライトを設定する（LightSystemが1フレームに1回呼ぶ）

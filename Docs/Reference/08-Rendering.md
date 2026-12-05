@@ -260,6 +260,98 @@ renderer.material.outline.baseColorMix = 1.0f; // 物の色の濃い線にする
 - Game ビュー・製品版・Scene ビューに掛かる。View → Scene View → Post Effects を切ると、Scene ビューは外れる。
 - カメラごとに変えるなら Camera Volume の Color Adjust → Saturation（切り替えで補間する）。作りは `../Tasks/TriggerSaturationScreenPosition.md` のパートB。
 
+## 自分のポストエフェクト（Post Effect Renderer）
+
+**Add Component → Rendering3D → Post Effect Renderer**（`PostEffectRendererComponent`）。ゲームの `resources/` の下に置いた `.shader`（`category: PostEffect`）で、画面全体にポストエフェクトを掛ける。掛けるのは **ブルームの後・レンズ（露出・トーンマップ）の前**（HDR の絵）。シーンに何個でも置ける。
+
+| 項目 | 中身 |
+|---|---|
+| Material | マテリアルのファイル（`.material`。Project の Create → Material。Shader は `category: PostEffect` の物）。(none) なら掛けない |
+| Weight | 強さ（0〜1）。**0 なら掛けない**（作業用の絵へ写す手間もかからない）。Shader の `gPostEffect.weight` に入り、マテリアルの **Curve の横軸**にもなる。Script・Timeline から毎フレーム書いて動かす |
+| Order | 掛ける順。小さい方から先に掛け、後の物は前の物を掛けた絵に重なる。同じなら Entity を作った順 |
+
+- **掛かるビュー：** Game ビュー・製品版だけ。Scene ビューには掛けない（レンズと同じ。ギズモ・クリックの位置とずれる効果があるため）。停止中のエディタでも Game ビューには掛かる（Inspector で Weight を動かして見た目を確かめられる）。
+- 1つも無い（全部 Weight 0・Active でない）ときは、前と同じ道を通る（重さは増えない）。
+- UI（Sprite・Text・Image など）・ギズモの線には掛からない（ポストエフェクトの後に重ねるため）。
+
+### Shader のひな形
+
+```hlsl
+#META
+stage:   PS
+profile: ps_6_0
+#META_END
+
+#PROGRAM
+category: PostEffect
+vs:       FullscreenVS
+#PROGRAM_END
+
+#PROPERTIES
+tint: Color "Tint" "反転した色に掛ける色" 1, 1, 1, 1
+#PROPERTIES_END
+
+#HLSL
+#include "Post/PostEffect.hlsli"
+
+struct Material
+{
+    float32_t4 tint;
+};
+ConstantBuffer<Material> gMaterial : register(b20);
+
+float32_t4 main(PostEffectInput input) : SV_TARGET
+{
+    float32_t3 source = SampleSource(input.texcoord);                  // 前の段までの絵（HDR）
+    float32_t3 effected = (1.0f - saturate(source)) * gMaterial.tint.rgb; // この効果を掛けた色
+    return float32_t4(ApplyWeight(source, effected), 1.0f);              // Weight で元の絵と混ぜる
+}
+#HLSL_END
+```
+
+`#include "Post/PostEffect.hlsli"` で読める物（`Resources/Texture.hlsli` もここで include される）：
+
+| 名前 | 中身 |
+|---|---|
+| `PostEffectInput` | PS の入力。`texcoord` は画面の UV（左上が (0,0)）、`position.xy` はピクセルの真ん中 |
+| `SampleSource(uv)`・`LoadSource(pixel)` | 前の段までの絵（HDR。ブルーム・Order の小さい効果を掛けた後）。UV で線形に読む（端は CLAMP）／ピクセルで読む |
+| `LoadDepth(uv)` | 3D の深度（0 が手前・1 が奥。何も描いていない空は 1）。被写界深度を掛けても、ぼかす前の深度 |
+| `ApplyWeight(source, effected)` | `lerp(source, effected, Weight)` |
+| `gPostEffect.screenSize`・`texelSize`・`aspect` | 絵のピクセル数・1ピクセルの UV・横 ÷ 縦 |
+| `gPostEffect.time` | 秒（起動からの、スロー・ヒットストップ・ポーズ・一時停止で止まらない時間。停止中のエディタでも流れる） |
+| `gPostEffect.weight` | Component の Weight |
+| `gCamera`（`#include "Buffers/Camera.hlsli"` を自分で書く） | カメラ。`inverseViewProj` で深度からワールドの位置へ戻せる（デカールと同じ） |
+
+- 書く先は HDR の絵。1 を超える明るさも書ける（この後のレンズで露出・トーンマップが掛かる）。A は使わない（1 を返す）。
+- `#PROGRAM` の `blend`・`rasterizer`・`depth` と、マテリアルの上書きは**使わない**（描く先は毎回まっさらな作業用の絵なので、いつも重ねずに上書きする）。元の絵と混ぜるのは Shader の仕事（`ApplyWeight`）。
+- `gMaterial` は `register(b20)`、`gPostEffect` は `b25`（どちらもエンジンが決めた名前で結ぶ）。
+
+### Script から Weight を書く
+
+```cpp
+#include <HTTEngine/Components/Rendering3D/PostEffectRendererComponent.h>
+
+void SpeedEffect::Update() {
+	// 速さに合わせて強くする（書いた値は保存されないので、Stop で Inspector の値に戻る）
+	if (PostEffectRendererComponent* effect = GetComponent<PostEffectRendererComponent>()) {
+		effect->weight = std::clamp(speed_ / maxSpeed_, 0.0f, 1.0f);
+	}
+}
+```
+
+- Timeline なら、値のトラックで `component` を `Post Effect Renderer`、`property` を `weight` にする（[21章](21-CurveTimeline.md)）。
+- 色・太さなどもまとめて動かすなら、マテリアルの値に Curve を付ける（横軸が Weight）。
+
+### だめな例
+
+| だめな書き方 | 何が起きるか | 正しくは |
+|---|---|---|
+| Model・Decal の Shader を選んだマテリアルを入れる | 描かれない（Console に警告が1回） | `#PROGRAM` が `category: PostEffect` の `.shader` を選ぶ |
+| 効果を切るのに Weight を 0.001 のように小さくして残す | 見た目はほぼ同じでも、毎フレーム画面全体を写す手間がかかる | 使わない間は Weight を 0 にする（積まれない） |
+| `ApplyWeight` を使わず、効果を掛けた色だけを返す | Weight を動かしても強さが変わらない（0 でない間はずっと全開） | `ApplyWeight(source, effected)` を返す（自分で `gPostEffect.weight` を使ってもよい） |
+| PostEffect の Shader で `Resources/Texture.hlsli` も include する | 同じ名前が2つになって止まる | `Post/PostEffect.hlsli` だけ include する |
+| レンズの上乗せ（`GetLensPass().addRadialBlur` など）を1回だけ書く | 次のフレームで 0 に戻る | 掛けたい間は毎フレーム書く（全部のビューを描いた後に消える。エディタの Game ビューにも届く） |
+
 ## 図形・スプライト
 
 Entityにしないその場限りの描画は `Renderer` を直接呼ぶ（シーンの `Draw()`・Script の `Draw()` の中で。[22章](22-Script.md)）。

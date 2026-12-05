@@ -36,6 +36,7 @@
     <ClCompile Include="Source\Scripts\Input\VibrationTest.cpp" />
     <ClCompile Include="Source\Scripts\Effects\ShockwaveLoopTest.cpp" />
     <ClCompile Include="Source\Scripts\Rendering\PrimitiveInstancingTest.cpp" />
+    <ClCompile Include="Source\Scripts\Rendering\PostEffectTest.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Scripts\Player\PlayerController.h" />
@@ -43,6 +44,7 @@
     <ClInclude Include="Source\Scripts\Input\VibrationTest.h" />
     <ClInclude Include="Source\Scripts\Effects\ShockwaveLoopTest.h" />
     <ClInclude Include="Source\Scripts\Rendering\PrimitiveInstancingTest.h" />
+    <ClInclude Include="Source\Scripts\Rendering\PostEffectTest.h" />
   </ItemGroup>
 
   <!-- ===== プロジェクトの情報 ===== -->

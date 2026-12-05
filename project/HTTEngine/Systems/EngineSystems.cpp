@@ -49,6 +49,7 @@
 // Rendering3D
 #include "HTTEngine/Systems/Rendering3D/ArrowStripSystem.h"
 #include "HTTEngine/Systems/Rendering3D/DecalRenderSystem.h"
+#include "HTTEngine/Systems/Rendering3D/PostEffectRenderSystem.h"
 #include "HTTEngine/Systems/Rendering3D/DepthOfFieldSystem.h"
 #include "HTTEngine/Systems/Rendering3D/FogSystem.h"
 #include "HTTEngine/Systems/Rendering3D/PolygonShapeSystem.h"
@@ -101,6 +102,7 @@ void EngineSystems::Initialize() {
 	PolygonShapeSystem::Initialize();     // Polygon Shape・Polygon Renderer
 	ArrowStripSystem::Initialize();       // Arrow Strip
 	DecalRenderSystem::Initialize();      // Decal Renderer
+	PostEffectRenderSystem::Initialize(); // Post Effect Renderer
 	WindZoneSystem::Initialize();         // Wind Zone
 	AnimationSystem::Initialize();        // Animator
 	BoneAttachSystem::Initialize();       // Bone Attach（親のモデルの骨に付いて動く）
@@ -164,6 +166,7 @@ void EngineSystems::Release() {
 	PolygonShapeSystem::Release();
 	ArrowStripSystem::Release();
 	DecalRenderSystem::Release();
+	PostEffectRenderSystem::Release();
 	WindZoneSystem::Release();
 	FogSystem::Release();
 	DepthOfFieldSystem::Release();
@@ -278,6 +281,7 @@ void EngineSystems::Draw(Camera* gameCamera, IBLEnvironment* gameEnvironment) {
 	ArrowStripSystem::Draw(gameCamera, gameEnvironment);      // 向きを示す矢印の列の描画
 	DecalRenderSystem::Draw();                                // 箱の中の床・壁に塗る（Decal Renderer）の描画
 	HitboxTelegraphSystem::Draw();                            // 攻撃の予告を床に塗る（Hitbox Telegraph）の描画
+	PostEffectRenderSystem::Draw();                           // 画面全体に掛ける自分のポストエフェクト（Post Effect Renderer）の描画
 	SpriteRenderSystem::Draw(gameCamera); // 画像の板（Sprite Renderer）と、画面に重ねる絵（Image）の描画
 	VectorShapeSystem::Draw(); // 画像を使わない UI の図形（Vector Shape）の描画（Image・Text とは Order の順に重なる）
 	PolylineSystem::Draw();    // 点をつないだ UI の線・形（Polyline）の描画（Image・Text とは Order の順に重なる）

@@ -265,6 +265,7 @@
     <ClCompile Include="HTTEngine\Graphics\RenderTarget\RenderWindow.cpp" />
     <ClCompile Include="HTTEngine\Graphics\Texture\TextureManager.cpp" />
     <ClCompile Include="HTTEngine\Systems\Rendering3D\DecalRenderSystem.cpp" />
+    <ClCompile Include="HTTEngine\Systems\Rendering3D\PostEffectRenderSystem.cpp" />
     <ClCompile Include="HTTEngine\Systems\Rendering3D\DepthOfFieldSystem.cpp" />
     <ClCompile Include="HTTEngine\Systems\Physics\ElasticSurfaceSystem.cpp" />
     <ClCompile Include="HTTEngine\Systems\Rendering3D\FogSystem.cpp" />
@@ -360,6 +361,7 @@
     <ClInclude Include="HTTEngine\Components\Gameplay\AttackTableComponent.h" />
     <ClInclude Include="HTTEngine\Components\Gameplay\TimelineTriggerComponent.h" />
     <ClInclude Include="HTTEngine\Components\Rendering3D\DecalRendererComponent.h" />
+    <ClInclude Include="HTTEngine\Components\Rendering3D\PostEffectRendererComponent.h" />
     <ClInclude Include="HTTEngine\Components\UI\AlphaGroupComponent.h" />
     <ClInclude Include="HTTEngine\Components\Animation\AnimatorComponent.h" />
     <ClInclude Include="HTTEngine\Components\Animation\BoneAttachComponent.h" />
@@ -578,6 +580,7 @@
     <ClInclude Include="HTTEngine\Components\Lighting\LightComponent.h" />
     <ClInclude Include="HTTEngine\Components\Lighting\EnvironmentLightComponent.h" />
     <ClInclude Include="HTTEngine\Systems\Rendering3D\DecalRenderSystem.h" />
+    <ClInclude Include="HTTEngine\Systems\Rendering3D\PostEffectRenderSystem.h" />
     <ClInclude Include="HTTEngine\Systems\Rendering3D\DepthOfFieldSystem.h" />
     <ClInclude Include="HTTEngine\Systems\Physics\ElasticSurfaceSystem.h" />
     <ClInclude Include="HTTEngine\Systems\Rendering3D\FogSystem.h" />
@@ -723,6 +726,7 @@
     <None Include="HTTEngine\Shader\Data\Post\DepthOfFieldDownsample.CS.shader" />
     <None Include="HTTEngine\Shader\Data\Post\Fullscreen.VS.shader" />
     <None Include="HTTEngine\Shader\Data\Post\Lens.PS.shader" />
+    <None Include="HTTEngine\Shader\Data\Post\PostEffect.hlsli.shader" />
     <None Include="HTTEngine\Shader\Data\Post\ToneMap.hlsli.shader" />
     <None Include="HTTEngine\Shader\Data\Resources\Texture.hlsli.shader" />
     <None Include="HTTEngine\Shader\Data\Resources\TextureCube.hlsli.shader" />

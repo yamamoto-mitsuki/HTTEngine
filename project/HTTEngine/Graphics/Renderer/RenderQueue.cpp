@@ -79,6 +79,8 @@ void RenderQueue::Clear() {
 	instance_->lineRequests_.clear();
 	instance_->gizmoLineRequests_.clear();
 	instance_->decalRequests_.clear();
+	instance_->postEffectRequests_.clear();
+	instance_->isPostEffectSorted_ = false;
 }
 
 // ===== 層ごとに描くか =====
@@ -155,6 +157,12 @@ void RenderQueue::Request(DecalRequest&& req) {
 	// 深度は読むだけの窓口で結んで描くので、書くことはできない（書く PSO で描くとデバッグレイヤーに止められる）
 	HTT_ASSERT_MSG(req.depthMode != DepthMode::TestWrite, "デカールの深度は TestNoWrite か Disable にしてください（深度を読みながら描くので、書けません）");
 	instance_->decalRequests_.push_back(std::move(req));
+}
+
+// ===== 自分のポストエフェクトのリクエスト =====
+void RenderQueue::Request(PostEffectRequest&& req) {
+	HTT_ASSERT_MSG(!instance_->isPostEffectSorted_, "ポストエフェクトは、ビューを描き始める前（Draw の中）に積んでください");
+	instance_->postEffectRequests_.push_back(std::move(req));
 }
 
 
@@ -405,6 +413,46 @@ void RenderQueue::FlushDecal(const std::wstring& windowTitle, D3D12_GPU_VIRTUAL_
 		}
 		RenderContext::DrawDecal(req, depthIndex);
 	}
+}
+
+
+//=============================================================================
+// 自分のポストエフェクト
+//=============================================================================
+// ===== このビューで掛ける物を、掛ける順に集める =====
+void RenderQueue::GatherPostEffects(const std::wstring& windowTitle, std::vector<const PostEffectRequest*>& out) {
+	out.clear();
+	auto& effects = instance_->postEffectRequests_;
+	// 1フレームに1回だけ並べる（Scene ビュー・Game ビュー・ウィンドウごとに並べ直さない）
+	// std::stable_sort：同じ Order の物は、積んだ順（Entity を作った順）のまま並べる（毎フレーム、掛ける順が入れ替わらないように）
+	if (!instance_->isPostEffectSorted_) {
+		std::stable_sort(effects.begin(), effects.end(), [](const PostEffectRequest& a, const PostEffectRequest& b) { return a.order < b.order; });
+		instance_->isPostEffectSorted_ = true;
+	}
+	for (const PostEffectRequest& req : effects) {
+		if (IsDrawnInView(req, windowTitle)) {
+			out.push_back(&req);
+		}
+	}
+}
+
+// ===== 1つ掛ける =====
+void RenderQueue::FlushPostEffect(const PostEffectRequest& req, const PostEffectFrameData& frame, D3D12_GPU_VIRTUAL_ADDRESS cameraCB) {
+	auto* cmdList = DirectXCommon::GetCommandList();
+	const D3D12_GPU_DESCRIPTOR_HANDLE heapStart = DirectXCommon::BindSRVHeap(cmdList);
+	// --- RootSignature（カメラ・テクスチャは、Shader が使っていれば結ぶ）---
+	const RootSignatureInfo& rs = PSOManager::GetRootSignatureInfo(req.programId);
+	cmdList->SetGraphicsRootSignature(rs.rootSignature.Get());
+	if (auto camSlot = rs.slotOf.find(RootBind::Camera); cameraCB && camSlot != rs.slotOf.end()) {
+		cmdList->SetGraphicsRootConstantBufferView(camSlot->second, cameraCB);
+	}
+	if (auto texSlot = rs.slotOf.find(RootBind::BindlessTexture); texSlot != rs.slotOf.end()) {
+		cmdList->SetGraphicsRootDescriptorTable(texSlot->second, heapStart);
+	}
+	// --- PSO（描く先は毎回まっさらな作業用の絵なので、重ねずに上書きする。裏面・深度も使わない）---
+	const PSOKey psoKey{req.programId, BlendMode::None, RasterizerType::SolidNone, DepthMode::Disable};
+	cmdList->SetPipelineState(PSOManager::GetPSO(psoKey).Get());
+	RenderContext::DrawPostEffect(req, frame);
 }
 
 

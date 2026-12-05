@@ -1,6 +1,9 @@
 #include "PostProcess.h"
 #include "HTTEngine/UI/GlobalVariables.h"
 #include "HTTEngine/Diagnostics/LogManager.h"
+#include "HTTEngine/Graphics/GPU/DirectXCommon.h"
+#include "HTTEngine/Graphics/Profiling/GPUScope.h"
+#include "HTTEngine/Graphics/Renderer/RenderQueue.h"
 
 //=============================================================================
 // 初期化
@@ -9,6 +12,7 @@ void PostProcess::Initialize(uint32_t width, uint32_t height) {
 	// どちらも HDR（シーンの絵のまま、1 を超える明るさを残す。画面の 0〜1 に収めるのは最後のレンズのパス）
 	depthOfFieldRT_ = std::make_unique<RenderTexture>(width, height, RenderTextureFormat::HDR, false);
 	work_ = std::make_unique<RenderTexture>(width, height, RenderTextureFormat::HDR, false);
+	customWork_ = std::make_unique<RenderTexture>(width, height, RenderTextureFormat::HDR, false);
 	depthOfField_.Initialize(width, height);
 	bloom_.Initialize(width, height);
 	lens_.Initialize();
@@ -22,7 +26,8 @@ void PostProcess::Initialize(uint32_t width, uint32_t height) {
 //=============================================================================
 // 準備（描画先を張り替えるので、この後に描画先を設定すること）
 //=============================================================================
-void PostProcess::Prepare(RenderTexture& scene, const PostOverrides& cameraOverrides, PostEffectMode mode) {
+void PostProcess::Prepare(RenderTexture& scene, RenderTexture& depthSource, const std::wstring& windowTitle, D3D12_GPU_VIRTUAL_ADDRESS cameraCB, const PostOverrides& cameraOverrides,
+    PostEffectMode mode) {
 	ApplyGV(); // ImGuiでいじった値がその場で効くように毎フレーム反映する
 	ApplyCameraOverrides(cameraOverrides);
 	source_ = &scene;
@@ -35,6 +40,52 @@ void PostProcess::Prepare(RenderTexture& scene, const PostOverrides& cameraOverr
 		work_->PostDraw();
 		source_ = work_.get();
 	}
+
+	// --- 自分のポストエフェクト：Game ビュー・製品版だけ（Scene ビューは、レンズと同じく掛けない。ギズモ・クリックの位置とずれる効果があるため）---
+	if (mode == PostEffectMode::All) {
+		ApplyCustomEffects(depthSource, windowTitle, cameraCB);
+	}
+}
+
+//=============================================================================
+// 自分のポストエフェクト（ブルームの後・レンズの前。HDR のうちに掛ける）
+//=============================================================================
+void PostProcess::ApplyCustomEffects(RenderTexture& depthSource, const std::wstring& windowTitle, D3D12_GPU_VIRTUAL_ADDRESS cameraCB) {
+	RenderQueue::GatherPostEffects(windowTitle, customEffects_);
+	if (customEffects_.empty()) {
+		return; // 1つも無ければ今までと同じ道（深度を読む状態にも切り替えない）
+	}
+	GPU_SCOPE(DirectXCommon::GetCommandList(), "Post Effect (Custom)");
+
+	// --- 共通の値（前の段の絵の番号は、効果ごとに入れ替える）---
+	PostEffectFrameData frame;
+	const float width = static_cast<float>(work_->GetWidth());
+	const float height = static_cast<float>(work_->GetHeight());
+	frame.depthIndex = depthSource.GetDepthSRVSlot();
+	frame.screenSize = {width, height};
+	frame.texelSize = {1.0f / width, 1.0f / height};
+	frame.aspect = width / height;
+
+	// 深度を PS から読める状態にする（ギズモの線と同じ使い方。読み終わったら書く状態に戻す）
+	depthSource.BeginShaderRead();
+	for (const PostEffectRequest* effect : customEffects_) {
+		// 描く先は、今読む絵（source_）でない方の作業用の絵。3D の絵（scene）には書かない（後でギズモの線が、その深度を読む）
+		RenderTexture* target = (source_ == work_.get()) ? customWork_.get() : work_.get();
+		frame.sourceIndex = source_->GetSRVSlot();
+		target->PreDraw();
+		RenderQueue::FlushPostEffect(*effect, frame, cameraCB);
+		target->PostDraw();
+		source_ = target; // 次の効果・レンズは、今描いた絵を読む
+	}
+	depthSource.EndShaderRead();
+}
+
+//=============================================================================
+// フレームの終わり
+//=============================================================================
+void PostProcess::EndFrame() {
+	bloom_.ClearAdditions();
+	lens_.ClearAdditions();
 }
 
 //=============================================================================

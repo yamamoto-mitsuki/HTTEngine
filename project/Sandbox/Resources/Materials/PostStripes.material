@@ -1,0 +1,11 @@
+{
+	"shader": "resources/Shaders/PostStripes.PS.shader",
+	"color": [0.2, 0.8, 1.0, 1.0],
+	"colorCurve": "",
+	"count": 10.0,
+	"countCurve": "",
+	"speed": 0.5,
+	"speedCurve": "",
+	"skyOnly": false,
+	"skyOnlyCurve": ""
+}

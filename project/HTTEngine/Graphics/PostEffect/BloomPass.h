@@ -30,10 +30,16 @@ public:
 	float kIntensity = 0.9f;          // 合成の強さ
 	std::array<float, kLevelCount> kKawaseWeights = {1.0f, 1.0f, 1.0f, 1.0f}; // 川瀬式の段ごとの重み（1/4・1/8・1/16・1/32。小さい段ほど広く薄く届く）
 
+	// --- 演出用の上乗せ。毎フレーム書かないと0に戻る（1フレームのビューを全部描いた後に ClearAdditions で消す）---
 	float addIntensity = 0.0f;
 	float addThreshold = 0.0f; // 負の値でしきい値が下がる＝もっと光る
 
 	void Initialize(uint32_t width, uint32_t height);
+
+	/// <summary>
+	/// 上乗せ（add〜）を 0 に戻す。1フレームのビューを全部描いた後に1回だけ呼ぶ（PostProcess::EndFrame）
+	/// </summary>
+	void ClearAdditions();
 
 	/// <summary>
 	/// シーンの絵から、ぼかした光の層を作る

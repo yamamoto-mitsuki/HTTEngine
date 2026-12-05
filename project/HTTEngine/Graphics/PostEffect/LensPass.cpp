@@ -78,11 +78,8 @@ void LensPass::Render(RenderTexture& source, const ViewRect& rect, bool useLens,
 		param.windLineDirection = windLineDirection;
 	}
 	param.aspect = (rect.height > 0.0f) ? rect.width / rect.height : 1.0f;
-	// 上乗せ分は使ったら消す。毎フレーム書かないと自然に元へ戻る
-	addDistortion = 0.0f;
-	addAberration = 0.0f;
-	addRadialBlur = 0.0f;
-	addVignette = 0.0f;
+	// 上乗せ分はここでは消さない（エディタは Scene ビュー → Game ビューの順に描くので、ここで消すと Game ビューに届かない）
+	// 1フレームのビューを全部描いた後に、PostProcess::EndFrame が ClearAdditions で消す
 
 	// ビューごとに、今の枠の置き場へ書く
 	const D3D12_GPU_VIRTUAL_ADDRESS paramCB = RenderContext::PushFrameConstant(param);
@@ -103,4 +100,14 @@ void LensPass::Render(RenderTexture& source, const ViewRect& rect, bool useLens,
 
 	// 頂点バッファなしで画面全体を覆う三角形を1枚
 	cmdList->DrawInstanced(3, 1, 0, 0);
+}
+
+//=============================================================================
+// 上乗せを消す（1フレームのビューを全部描いた後に、PostProcess::EndFrame から1回だけ）
+//=============================================================================
+void LensPass::ClearAdditions() {
+	addDistortion = 0.0f;
+	addAberration = 0.0f;
+	addRadialBlur = 0.0f;
+	addVignette = 0.0f;
 }

@@ -40,7 +40,7 @@ public:
 	float kVignette = 0.35f;  // 端の暗さ。常時少し掛けておくと締まる
 
 	// --- 演出用の上乗せ。毎フレーム書かないと0に戻る ---
-	// 掛けっぱなしになる事故を防ぐため、Render() の最後に自分で消す
+	// 掛けっぱなしになる事故を防ぐため、1フレームのビューを全部描いた後に ClearAdditions で消す（Render の中では消さない。エディタの Game ビューに届かなくなる）
 	float addDistortion = 0.0f;
 	float addAberration = 0.0f;
 	float addRadialBlur = 0.0f;
@@ -59,6 +59,11 @@ public:
 	/// <param name="useLens">false ならレンズの効果（歪み・色収差・放射ブラー・ビネット・風の線）を掛けない</param>
 	/// <param name="useColorAdjust">false なら色の調整（彩度）を掛けない。露出・トーンマップはどちらでも掛ける</param>
 	void Render(RenderTexture& source, const ViewRect& rect, bool useLens, bool useColorAdjust);
+
+	/// <summary>
+	/// 上乗せ（add〜）を 0 に戻す。1フレームのビューを全部描いた後に1回だけ呼ぶ（PostProcess::EndFrame）
+	/// </summary>
+	void ClearAdditions();
 
 private:
 	// シェーダーの LensParam と同じ並びにすること

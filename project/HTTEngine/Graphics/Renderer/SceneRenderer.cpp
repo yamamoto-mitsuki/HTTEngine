@@ -42,6 +42,14 @@ void SceneRenderer::InitializePost(uint32_t width, uint32_t height) {
 // ===== 解放 =====
 void SceneRenderer::Release() { instance_.reset(); }
 
+// ===== フレームの終わり =====
+// 全部のウィンドウ・ビューを描いた後に1回だけ（ブルーム・レンズの上乗せを、全部のビューに届けてから消す）
+void SceneRenderer::EndFrame() {
+	if (instance_ != nullptr && instance_->postProcess_ != nullptr) {
+		instance_->postProcess_->EndFrame();
+	}
+}
+
 //=============================================================================
 // ビューごとの設定
 //=============================================================================
@@ -217,7 +225,8 @@ void SceneRenderer::RenderToTexture(const Camera* camera, RenderTexture* target,
 	const D3D12_GPU_VIRTUAL_ADDRESS camCB = camera ? UploadCameraCB(camera) : 0;
 	// 一旦 HDR の絵へ描き、光の層を作ってから target へ合成する（露出・トーンマップで 0〜1 に収める）
 	RenderTexture* scene = RenderWorldForPost(camera, camCB, windowTitle);
-	instance_->postProcess_->Prepare(*scene, GetViewPostOverrides(), mode); // 張り替える処理はここで全部済ませる
+	// 張り替える処理はここで全部済ませる（深度は、被写界深度でぼかす前の postRT_ の物）
+	instance_->postProcess_->Prepare(*scene, *instance_->postRT_, windowTitle, camCB, GetViewPostOverrides(), mode);
 	target->PreDraw();                                                      // その後に描画先を張る
 	instance_->postProcess_->Composite(rect, mode);
 	RenderGizmoLines(camCB, windowTitle, rect); // ギズモの線は効果の外側（UI の下）
@@ -233,7 +242,7 @@ void SceneRenderer::RenderToWindow(const Camera* camera, RenderWindow* window, c
 	RenderTexture* scene = RenderWorldForPost(camera, camCB, windowTitle);
 
 	// 効果のパスでRTVが切り替わっているので、ウィンドウへ張り直す
-	instance_->postProcess_->Prepare(*scene, GetViewPostOverrides());
+	instance_->postProcess_->Prepare(*scene, *instance_->postRT_, windowTitle, camCB, GetViewPostOverrides());
 	window->BindRenderTarget(); // 描画先はウィンドウ
 	// ウィンドウの中の、ゲームの比率の四角にだけ描く（外は帯の色で塗る）
 	const ViewRect rect = GameScreen::CalcFitRect(windowWidth, windowHeight);

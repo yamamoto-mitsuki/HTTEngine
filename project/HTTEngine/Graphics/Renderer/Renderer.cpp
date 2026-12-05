@@ -852,3 +852,38 @@ void Renderer::DrawDecal(const DecalConfig& config, std::span<const std::byte> d
 	}
 	RenderQueue::Request(std::move(req));
 }
+
+
+//=============================================================================
+// 自分のポストエフェクト
+//=============================================================================
+void Renderer::DrawPostEffect(const PostEffectConfig& config) {
+	// 強さ 0 は掛けないのと同じ（作業用の絵へ写すだけの手間を省く）
+	if (config.weight <= 0.0f) {
+		return;
+	}
+	// --- マテリアルを描く形にする（Curve の横軸は Weight）---
+	ResolvedMaterial material;
+	if (!MaterialManager::Resolve(config.material, config.weight, material)) {
+		return; // マテリアルが無い・Shader が未選択
+	}
+	// --- Model の Shader などを選ぶと、頂点の形・描く先が合わない。1回だけ警告して描かない（毎フレーム警告しない）---
+	if (material.category != DrawCategory::PostEffect) {
+		static std::unordered_set<uint32_t> warnedMaterials; // 警告を出したマテリアルの番号
+		if (warnedMaterials.insert(config.material).second) {
+			LogManager::Warning(std::format("{}: Shader が PostEffect の物ではないので、ポストエフェクトに使えません（#PROGRAM が category: PostEffect の .shader を選んでください）",
+			    MaterialManager::GetPath(config.material)));
+		}
+		return;
+	}
+
+	// --- リクエスト（重ね方・裏面・深度はマテリアルの物を使わない。描く先は毎回まっさらな作業用の絵）---
+	PostEffectRequest req;
+	static_cast<DrawTarget&>(req) = config; // 描き分け（ウィンドウ・層）をまとめて写す（DrawTarget の所だけ代入する）
+	req.programId = material.programId;
+	req.order = config.order;
+	req.weight = std::min(config.weight, 1.0f);
+	req.time = config.time;
+	req.materialConstants = std::move(material.constants);
+	RenderQueue::Request(std::move(req));
+}

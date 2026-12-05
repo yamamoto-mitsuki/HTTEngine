@@ -1,13 +1,19 @@
 #pragma once
+#include <memory>
+#include <string>
+#include <vector>
+
+#include <d3d12.h>
+
 #include "HTTEngine/Graphics/PostEffect/BloomPass.h"
 #include "HTTEngine/Graphics/PostEffect/DepthOfFieldPass.h"
 #include "HTTEngine/Graphics/PostEffect/LensPass.h"
 #include "HTTEngine/Graphics/PostEffect/PostOverride.h"
 #include "HTTEngine/Graphics/RenderTarget/RenderTexture.h"
-#include <memory>
 
 // 前方宣言
 class Camera;
+struct PostEffectRequest;
 
 // ポストエフェクトをどこまで掛けるか（SceneRenderer::RenderToTexture に渡す）
 enum class PostEffectMode {
@@ -18,8 +24,9 @@ enum class PostEffectMode {
 
 
 /// <summary>
-/// ポストエフェクトをまとめて順に掛ける（被写界深度 → ブルーム → レンズ・露出・彩度・トーンマップ）。ブルーム・レンズ・色の調整・トーンマップの有無と数値は GlobalVariables で持つ
+/// ポストエフェクトをまとめて順に掛ける（被写界深度 → ブルーム → 自分のポストエフェクト → レンズ・露出・彩度・トーンマップ）。ブルーム・レンズ・色の調整・トーンマップの有無と数値は GlobalVariables で持つ
 /// <para>被写界深度の値はシーンの Depth Of Field Component から（ApplyDepthOfField に渡す）</para>
+/// <para>自分のポストエフェクトは、シーンの Post Effect Renderer Component が積んだ物（RenderQueue::GatherPostEffects）を Order の順に掛ける</para>
 /// <para>途中の絵は全部 HDR。画面（SDR）の 0〜1 に収めるのは、最後のレンズのパス（LensPass）</para>
 /// </summary>
 class PostProcess {
@@ -33,10 +40,21 @@ public:
 	/// <returns>ぼかした絵。描画先として張ったまま（深度は scene の物）なので、この後に半透明を描いて PostDraw する</returns>
 	RenderTexture* ApplyDepthOfField(RenderTexture& scene, const Camera& camera, const DepthOfFieldSettings& settings);
 
-	// cameraOverrides はカメラごとの上書き。mode が None ならブルームを掛けない（ポストエフェクトを切ったビュー）
-	void Prepare(RenderTexture& scene, const PostOverrides& cameraOverrides, PostEffectMode mode = PostEffectMode::All);
+	/// <summary>
+	/// レンズの前までを掛ける（ブルーム → 自分のポストエフェクト）。描画先を張り替えるので、この後に描画先を張る
+	/// </summary>
+	/// <param name="scene">3D を描いた絵（被写界深度を掛けたなら、ぼかした絵）</param>
+	/// <param name="depthSource">3D の深度を持つ絵（被写界深度を掛けても、ぼかす前の絵。自分のポストエフェクトが深度を読む）</param>
+	/// <param name="windowTitle">今描いているウィンドウ（そのウィンドウで掛ける物だけ掛ける）</param>
+	/// <param name="cameraCB">このビューのカメラの定数（自分のポストエフェクトの Shader が gCamera を読むなら結ぶ。0 なら結ばない）</param>
+	/// <param name="cameraOverrides">カメラごとの上書き</param>
+	/// <param name="mode">None ならブルームを掛けない。All のときだけ自分のポストエフェクトを掛ける（Scene ビューには掛けない）</param>
+	void Prepare(RenderTexture& scene, RenderTexture& depthSource, const std::wstring& windowTitle, D3D12_GPU_VIRTUAL_ADDRESS cameraCB, const PostOverrides& cameraOverrides,
+	    PostEffectMode mode = PostEffectMode::All);
 	// mode が All のときだけレンズ、None 以外のとき色の調整を掛ける。どれでも露出・トーンマップは掛けて通す（Prepare と同じ mode を渡す）
 	void Composite(const ViewRect& rect, PostEffectMode mode = PostEffectMode::All);
+	// 1フレームのビューを全部描いた後に1回だけ呼ぶ（ブルーム・レンズの上乗せを消す。ビューごとに消すと、後に描くビューに届かない）
+	void EndFrame();
 	BloomPass& GetBloomPass() { return bloom_; }
 	LensPass& GetLensPass() { return lens_; }
 
@@ -49,6 +67,8 @@ private:
 	void RegisterGV();
 	void ApplyGV();
 	void ApplyCameraOverrides(const PostOverrides& camera); // ApplyGV が読んだ全体の設定へ、カメラの上書きを混ぜる
+	// 自分のポストエフェクトを Order の順に掛ける（source_ を読み、work_ と customWork_ を交互に描く先にする。1つも無ければ何もしない）
+	void ApplyCustomEffects(RenderTexture& depthSource, const std::wstring& windowTitle, D3D12_GPU_VIRTUAL_ADDRESS cameraCB);
 
 	bool isBloomActive_ = true;       // ブルームを掛けるか（全体の設定か、カメラの上書き）
 	bool isLensActive_ = true;        // レンズを掛けるか（全体の設定か、カメラの上書き）
@@ -57,5 +77,7 @@ private:
 	BloomPass bloom_;
 	LensPass lens_;
 	std::unique_ptr<RenderTexture> depthOfFieldRT_; // 被写界深度の合成の置き場（HDR）
-	std::unique_ptr<RenderTexture> work_;           // ブルーム合成の置き場（HDR）
+	std::unique_ptr<RenderTexture> work_;           // ブルーム合成の置き場（HDR）。自分のポストエフェクトでも、customWork_ と交互に使う
+	std::unique_ptr<RenderTexture> customWork_;     // 自分のポストエフェクトの置き場（HDR）。work_ と交互に描く先にする
+	std::vector<const PostEffectRequest*> customEffects_; // このビューで掛ける自分のポストエフェクト（毎回中身を入れ替えて使い回す）
 };

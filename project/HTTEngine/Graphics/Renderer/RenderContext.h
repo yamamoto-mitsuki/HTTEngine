@@ -54,6 +54,12 @@ public:
 	static void DrawDecal(const DecalRequest& req, uint32_t depthIndex);
 
 	/// <summary>
+	/// 自分のポストエフェクトを1つ描画する（画面全体を覆う三角形1枚。ビューポートは frame.screenSize に合わせる）
+	/// </summary>
+	/// <param name="frame">gPostEffect に入れる値（weight・time は req の物で上書きする）</param>
+	static void DrawPostEffect(const PostEffectRequest& req, const PostEffectFrameData& frame);
+
+	/// <summary>
 	/// 2Dスプライトを1つ描画する
 	/// </summary>
 	static void DrawSprite(const SpriteRequest& req);

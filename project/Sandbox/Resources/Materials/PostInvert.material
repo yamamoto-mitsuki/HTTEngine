@@ -1,0 +1,5 @@
+{
+	"shader": "resources/Shaders/PostInvert.PS.shader",
+	"tint": [1.0, 1.0, 1.0, 1.0],
+	"tintCurve": ""
+}

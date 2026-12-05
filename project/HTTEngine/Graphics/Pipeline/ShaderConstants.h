@@ -92,6 +92,19 @@ struct DecalData {
 };
 static_assert(sizeof(DecalData) == 80, "HLSLのDecal（Decal/Decal.hlsli）と大きさが違います");
 
+// ===== 自分のポストエフェクト（Post Effect Renderer）の共通の値。全部の category: PostEffect の Shader で同じ（Post/PostEffect.hlsli の PostEffectFrame）=====
+struct PostEffectFrameData {
+	uint32_t sourceIndex = 0;          // 前の段までの絵（HDR。gTextures[] の番号）
+	uint32_t depthIndex = 0;           // 3D の深度（0〜1。被写界深度を掛けても、ぼかす前の深度。gTextures[] の番号）
+	Vector2 screenSize = {1.0f, 1.0f}; // 絵のピクセル数
+	Vector2 texelSize = {1.0f, 1.0f};  // 1ピクセルの UV（1 ÷ screenSize）
+	float aspect = 1.0f;               // 横 ÷ 縦
+	float time = 0.0f;                 // 秒（起動からの、スロー・ポーズ・一時停止で止まらない時間）
+	float weight = 1.0f;               // 強さ（Component の Weight。0〜1）
+	float padA[3] = {};
+};
+static_assert(sizeof(PostEffectFrameData) == 48, "HLSLのPostEffectFrame（Post/PostEffect.hlsli）と大きさが違います");
+
 // ===== スキンの行列パレットの1つ分（骨1本分）。StructuredBuffer<Well> gMatrixPalette としてSkinning の CS が読む =====
 struct WellForGPU {
 	Matrix4x4 skeletonSpaceMatrix = MakeIdentity4x4();                 // 逆バインド行列 × 今の骨の行列（頂点を曲げる）

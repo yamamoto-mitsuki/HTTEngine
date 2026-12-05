@@ -261,6 +261,38 @@ void RenderContext::DrawDecal(const DecalRequest& req, uint32_t depthIndex) {
 
 
 //=============================================================================
+// 自分のポストエフェクト描画
+//=============================================================================
+void RenderContext::DrawPostEffect(const PostEffectRequest& req, const PostEffectFrameData& frame) {
+	auto* cmdList = DirectXCommon::GetCommandList();
+	FrameUploadBuffer& upload = CurrentUpload();
+	const RootSignatureInfo& rs = PSOManager::GetRootSignatureInfo(req.programId);
+
+	// ===== 定数（シェーダーが使っている物だけ結ぶ）=====
+	// 共通の値（前の段の絵・深度・画面の大きさは呼び出し側、強さ・時間はこの依頼の物）
+	PostEffectFrameData data = frame;
+	data.weight = req.weight;
+	data.time = req.time;
+	BindConstantIfUsed(cmdList, rs, RootBind::PostEffect, upload.PushConstant(data));
+	// マテリアルの値（gMaterial の並びに詰めた物）
+	if (!req.materialConstants.empty()) {
+		BindConstantIfUsed(cmdList, rs, RootBind::Material, upload.PushConstantBytes(req.materialConstants));
+	}
+
+	// ===== ビューポートは描く先の絵の大きさ =====
+	const D3D12_VIEWPORT viewport{0.0f, 0.0f, frame.screenSize.x, frame.screenSize.y, 0.0f, 1.0f};
+	const D3D12_RECT scissor{0, 0, static_cast<LONG>(frame.screenSize.x), static_cast<LONG>(frame.screenSize.y)};
+	cmdList->RSSetViewports(1, &viewport);
+	cmdList->RSSetScissorRects(1, &scissor);
+
+	// ===== DrawCall（頂点バッファなしで、画面全体を覆う三角形を1枚。FullscreenVS が SV_VertexID から作る）=====
+	cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	DirectXCommon::IncrementDrawCallCount();
+	cmdList->DrawInstanced(3, 1, 0, 0);
+}
+
+
+//=============================================================================
 // パーティクル描画
 //=============================================================================
 void RenderContext::DrawParticles(const ParticleRequest& req) {
