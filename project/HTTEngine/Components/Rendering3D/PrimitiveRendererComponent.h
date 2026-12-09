@@ -47,6 +47,7 @@ struct PrimitiveMaterial {
 	MaterialParams params;                              // 光沢・金属感・自己発光など（どの値を使うかは shadingType で変わる）
 	bool receivesDecals = true;                         // false：デカールを受けない（箱の中にあっても塗られない。Opaque のときだけ効く）
 	bool castsShadows = true;                           // false：影を落とさない（平行光源の影。Opaque のときだけ落とす）
+	DissolveParams dissolve;                            // 一部だけ消す（ノイズの画像で消し、境目を光らせる。Amount 0 なら何もしない。Model Renderer と同じ値）
 };
 
 static_assert(std::is_trivially_copyable_v<PrimitiveMaterial>);

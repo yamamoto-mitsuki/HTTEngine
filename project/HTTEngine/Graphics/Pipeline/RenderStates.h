@@ -79,7 +79,7 @@ inline const MaterialSlotOverride* FindMaterialSlotOverride(const MaterialSlotOv
 	return found != overrides.end() ? found : nullptr;
 }
 
-// ===== ディゾルブ（モデルを、ノイズの画像で一部だけ消す。物ごとの値。色はInspectorで選ぶsRGB。Rendererがリニアに直す）=====
+// ===== ディゾルブ（モデル・形を、ノイズの画像で一部だけ消す。物ごとの値（Model Renderer と、Primitive Renderer などの PrimitiveMaterial が持つ）。色はInspectorで選ぶsRGB。Rendererがリニアに直す）=====
 // UV の上で画像を読み、その値が「しきい値」より小さいピクセルを捨て、残った所の境目を光らせる。CPU 側の読み方は DissolveNoise.h（GPU と同じ読み方）
 struct DissolveParams {
 	float amount = 0.0f;                    // 消えた割合（0：全部見える 1：全部消える）

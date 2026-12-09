@@ -125,6 +125,7 @@ renderer.material.outline.baseColorMix = 1.0f; // 物の色の濃い線にする
 | Material → Specular〜Emissive Intensity | 光沢・金属感・自己発光とその強さ（`MaterialParams`） |
 | Material → Toon Shade Color〜Rim Light Mix | Toon の陰の色・境目・ぼかしと、リムライト（上の「トゥーンの陰」） |
 | Material → Outline Width〜Outline Keep Screen Width | 輪郭線（上の「輪郭線」。Opaque のときだけ） |
+| Material → Dissolve Amount〜Dissolve Noise Texture | 一部だけ消す（ディゾルブ）。値の使い方・保存の名前は Model Renderer の `dissolve` と同じ（上の Model Renderer の表）。Timeline の値のトラックは property `dissolve`、Script は `renderer->material.dissolve.amount = rate;`。画像は元の UV で読む（UV Scale は掛からない）：球・円柱・筒・カプセルは周り1周で U 0〜1・縦に V 0〜1、箱は1面ごとに 0〜1（面ごとに同じ模様）。Elastic Surface・Polygon Renderer は 1m が 1 |
 
 - 大きさは Transform の Scale。Collider の初期値（球の半径 0.5・箱の 1×1×1・カプセルの半径 0.5 で高さ 2）と同じ大きさなので、Scale だけ変えれば見た目と当たりがそろう。
 - **たくさん並べても重くなりにくい**。形の頂点は初めて使うときに1回だけ GPU に送り、後は使い回す（毎フレーム送らない）。さらに、**同じ Shape・同じ Material（全部の値が同じ）** の物は、何個あっても1回の描画にまとまる（インスタンシング。違うのは位置・向き・大きさだけでよい）。群衆などで色を何通りかに分けるなら、色の数だけの描画で済む。Stats の Draw Calls で確かめられる。例は Sandbox の `PrimitiveInstancingTest` シーン。

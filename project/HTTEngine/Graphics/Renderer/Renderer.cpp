@@ -186,6 +186,10 @@ MeshRequest Renderer::MakeMeshRequest(const TConfig& config, const Matrix4x4& wo
 	values.baseColor = SrgbToLinear(config.color);
 	values.baseColorTexture = config.textureHandle;
 	req.materialData = MakeMaterial3dData(values, {1.0f, 1.0f, 1.0f, 1.0f}, config.uvTransform, config.alphaCutoff); // 切り抜きは、どの Config にもある alphaCutoff の方を使う
+	// --- ディゾルブ：Config が dissolve を持っていれば、その値（Amount 0 なら何もしない。持たない形は消えない）---
+	if constexpr (requires { config.dissolve; }) {
+		ApplyDissolve(req.materialData, config.dissolve);
+	}
 	req.objectTransformData = MakeObjectTransform(worldMatrix, billboard);
 	req.shadingType = config.shadingType;
 	req.blendMode = config.blendMode;

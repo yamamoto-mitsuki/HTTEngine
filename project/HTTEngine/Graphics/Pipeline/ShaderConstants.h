@@ -200,7 +200,7 @@ struct Material3dData {
 	float roughness = 0.5f;                       // 表面の粗さ（0=鏡面, 1=完全拡散）
 	uint32_t emissiveTextureIndex = 0;            // 自己発光のテクスチャ（gTextures の番号。無いときは白の番号を入れる）
 	float emissiveIntensity = 1.0f;               // 自己発光の強さ（emissive × これ × 自己発光のテクスチャ）
-	// --- ディゾルブ（DissolveParams を詰めた物。Model Renderer だけが入れる。形（Primitive）は既定の 0 のまま＝消えない）---
+	// --- ディゾルブ（DissolveParams を詰めた物。Renderer::ApplyDissolve が入れる。Amount 0 の物・DissolveParams を持たない形は既定の 0 のまま＝消えない）---
 	Vector3 dissolveEdgeColor = {0.0f, 0.0f, 0.0f}; // 境目の光（リニア。Edge Color × Edge Intensity）
 	float dissolveAmount = 0.0f;                    // 消えた割合（0 なら PS は画像を読まない）
 	float dissolveEdgeWidth = 0.0f;                 // 光る境目の幅

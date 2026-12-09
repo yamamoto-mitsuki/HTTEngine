@@ -176,6 +176,15 @@ void PrimitiveRenderSystem::DescribeMaterial(ComponentUI& ui, PrimitiveMaterial&
 	ui.ColorField(label("Outline Color", "outlineColor").c_str(), outline.color, Tip("輪郭線の色"));
 	ui.Field(label("Outline Base Color Mix", "outlineBaseColorMix").c_str(), outline.baseColorMix, Range(0.0f, 1.0f).Tip("輪郭線の色に物の色をどれだけ掛けるか。0：線の色そのまま 1：線の色 × 物の色（物の色の濃い線）"));
 	ui.Field(label("Outline Keep Screen Width", "outlineKeepScreenWidth").c_str(), outline.keepScreenWidth, Tip("入れると、遠くても画面の上で同じ太さに見える。外すとワールドの太さで、遠いほど細い"));
+	// ===== ディゾルブ（ノイズの画像で一部だけ消す。保存の名前は Model Renderer と同じ。前のシーンには無いキーなので、読むときは既定のまま＝消えない）=====
+	DissolveParams& dissolve = material.dissolve;
+	ui.Field(label("Dissolve Amount", "dissolve").c_str(), dissolve.amount, Range(0.0f, 1.0f).Tip("消えた割合（0：全部見える 1：全部消える）。画像の暗い所から消える。消えた所は深度・影・輪郭線も消える。Timeline の値のトラックからは dissolve で動かす"));
+	ui.Field(label("Dissolve Edge Width", "dissolveEdgeWidth").c_str(), dissolve.edgeWidth, Range(0.0f, 1.0f).Tip("光る境目の幅（画像の値の幅）。0 で光らない"));
+	ui.ColorField(label("Dissolve Edge Color", "dissolveEdgeColor").c_str(), dissolve.edgeColor, Tip("境目の色（Unlit でも光る）"));
+	ui.Field(label("Dissolve Edge Intensity", "dissolveEdgeIntensity").c_str(), dissolve.edgeIntensity, AtLeast(0.0f).Tip("境目の明るさ（Edge Color に掛ける）。1 より大きくすると HDR の明るさになり、ブルーム（Threshold 1）で光る"));
+	ui.Field(label("Dissolve Scale", "dissolveScale").c_str(), dissolve.scale, Range(1.0f, 64.0f).Tip("画像を UV の 0〜1 に何回並べるか（整数）。UV Scale は掛からない。Primitive Renderer の UV は、球・円柱・筒・カプセルが周り1周で 0〜1・縦に 0〜1、箱は1面ごとに 0〜1。Elastic Surface・Polygon Renderer は 1m が 1、Arrow Strip は矢印1つが 0〜1"));
+	ui.AssetField(label("Dissolve Noise Texture", "dissolveNoise").c_str(), dissolve.noiseTextureHandle, AssetType::NoiseTexture,
+	              Tip("模様の画像（灰色。暗い所から消える）。Textures/Noise のフォルダ（ゲームの resources とエンジンの Resources）から選ぶ。(none) なら既定の雲の模様"));
 	// ===== デカール =====
 	ui.Field(label("Receive Decals", "receivesDecals").c_str(), material.receivesDecals, Tip("外すと、デカールの箱の中にあっても、この形には塗られない（Opaque のときだけ効く）"));
 	// ===== 影 =====

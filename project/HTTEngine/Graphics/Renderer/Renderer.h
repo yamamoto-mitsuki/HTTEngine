@@ -108,6 +108,7 @@ public:
 		RasterizerType rasterizerType = RasterizerType::SolidBack; // ラスタライザ設定
 		DepthMode depthMode = DepthMode::TestWrite;                // 深度設定
 		const MaterialParams* material = nullptr;                  // 光沢・金属感・自己発光など（nullptr なら既定の値。切り抜きは alphaCutoff の方を使う）
+		DissolveParams dissolve;                                   // 一部だけ消す（Amount 0 なら何もしない。Model Renderer と同じ）
 		IBLEnvironment* env = nullptr;                             // 環境光（PBR に要る。無ければ PBR の代わりに Half Lambert で描く）
 		Camera* camera = nullptr;                                  // カメラ設定
 		bool receivesDecals = true;                                // false：デカールを受けない（不透明なときだけ効く）
@@ -130,6 +131,7 @@ public:
 		RasterizerType rasterizerType = RasterizerType::SolidBack; // ラスタライザ設定（筒の内側は内向きの壁を作るので、両面にしなくてよい）
 		DepthMode depthMode = DepthMode::TestWrite;                // 深度設定
 		const MaterialParams* material = nullptr;                  // 光沢・金属感・自己発光など（nullptr なら既定の値。切り抜きは alphaCutoff の方を使う）
+		DissolveParams dissolve;                                   // 一部だけ消す（Amount 0 なら何もしない。Model Renderer と同じ）
 		IBLEnvironment* env = nullptr;                             // 環境光（PBR に要る。無ければ PBR の代わりに Half Lambert で描く）
 		Camera* camera = nullptr;                                  // カメラ設定
 		bool receivesDecals = true;                                // false：デカールを受けない（不透明なときだけ効く）
@@ -152,6 +154,7 @@ public:
 		RasterizerType rasterizerType = RasterizerType::SolidBack; // ラスタライザ設定
 		DepthMode depthMode = DepthMode::TestWrite;                // 深度設定
 		const MaterialParams* material = nullptr;                  // 光沢・金属感・自己発光など（nullptr なら既定の値。切り抜きは alphaCutoff の方を使う）
+		DissolveParams dissolve;                                   // 一部だけ消す（Amount 0 なら何もしない。Model Renderer と同じ）
 		IBLEnvironment* env = nullptr;                             // 環境光（PBR に要る。無ければ PBR の代わりに Half Lambert で描く）
 		Camera* camera = nullptr;                                  // カメラ設定
 		bool receivesDecals = true;                                // false：デカールを受けない（不透明なときだけ効く）
@@ -177,6 +180,7 @@ public:
 		RasterizerType rasterizerType = RasterizerType::SolidBack; // ラスタライザ設定
 		DepthMode depthMode = DepthMode::TestWrite;                // 深度設定
 		const MaterialParams* material = nullptr;                  // 光沢・金属感・自己発光など（nullptr なら既定の値。切り抜きは alphaCutoff の方を使う）
+		DissolveParams dissolve;                                   // 一部だけ消す（Amount 0 なら何もしない。Model Renderer と同じ）
 		IBLEnvironment* env = nullptr;                             // 環境光（PBR に要る。無ければ PBR の代わりに Half Lambert で描く）
 		Camera* camera = nullptr;                                  // カメラ設定（半透明の並び順に使う。距離は配列の1つ目で測る）
 		bool receivesDecals = true;                                // false：デカールを受けない（不透明なときだけ効く）
@@ -254,6 +258,7 @@ public:
 		RasterizerType rasterizerType = RasterizerType::SolidNone; // ラスタライザ設定（既定は両面。並べ方の向きを気にしなくてよいように）
 		DepthMode depthMode = DepthMode::TestWrite;                // 深度設定
 		const MaterialParams* material = nullptr;                  // 光沢・金属感・自己発光など（nullptr なら既定の値。切り抜きは alphaCutoff の方を使う）
+		DissolveParams dissolve;                                   // 一部だけ消す（Amount 0 なら何もしない。Model Renderer と同じ）
 		IBLEnvironment* env = nullptr;                             // 環境光（PBR に要る。無ければ PBR の代わりに Half Lambert で描く）
 		Camera* camera = nullptr;                                  // カメラ設定
 		bool receivesDecals = true;                                // false：デカールを受けない（不透明なときだけ効く）
@@ -288,6 +293,7 @@ public:
 		RasterizerType rasterizerType = RasterizerType::SolidBack; // ラスタライザ設定
 		DepthMode depthMode = DepthMode::TestWrite;                // 深度設定
 		const MaterialParams* material = nullptr;                  // 光沢・金属感・自己発光など（nullptr なら既定の値。切り抜きは alphaCutoff の方を使う）
+		DissolveParams dissolve;                                   // 一部だけ消す（Amount 0 なら何もしない。Model Renderer と同じ）
 		IBLEnvironment* env = nullptr;                             // 環境光（PBR に要る。無ければ PBR の代わりに Half Lambert で描く）
 		Camera* camera = nullptr;                                  // カメラ設定
 		bool receivesDecals = true;                                // false：デカールを受けない（不透明なときだけ効く）

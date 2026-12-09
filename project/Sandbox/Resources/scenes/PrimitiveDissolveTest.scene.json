@@ -1,0 +1,209 @@
+{
+	"version": 5,
+	"entities": [
+		{
+			"id": 1,
+			"name": "Main Camera",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [0.0, 4.0, -12.0],
+					"rotation": [15.0, 0.0, 0.0],
+					"scale": [1.0, 1.0, 1.0]
+				},
+				"Camera": {
+					"fovY": 60.0,
+					"nearZ": 0.1,
+					"farZ": 1000.0,
+					"priority": 0,
+					"backgroundType": "Skybox"
+				}
+			}
+		},
+		{
+			"id": 2,
+			"name": "Directional Light",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [0.0, 6.0, 0.0],
+					"rotation": [40.0, -50.0, 0.0],
+					"scale": [1.0, 1.0, 1.0]
+				},
+				"Directional Light": {
+					"color": [1.0, 1.0, 1.0],
+					"intensity": 1.0,
+					"castsShadows": true,
+					"shadowMapSize": "Size4096",
+					"shadowDistance": 30.0,
+					"shadowStrength": 1.0,
+					"shadowBias": 0.05
+				}
+			}
+		},
+		{
+			"id": 3,
+			"name": "Ground",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [0.0, -0.05, 0.0],
+					"rotation": [0.0, 0.0, 0.0],
+					"scale": [30.0, 0.1, 20.0]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Box",
+					"color": [0.75, 0.8, 0.85, 1.0],
+					"shadingType": "HalfLambert"
+				}
+			}
+		},
+		{
+			"id": 4,
+			"name": "Sphere (HalfLambert)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [-6.0, 1.0, 0.0],
+					"rotation": [0.0, 0.0, 0.0],
+					"scale": [2.0, 2.0, 2.0]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Sphere",
+					"color": [0.85, 0.15, 0.2, 1.0],
+					"shadingType": "HalfLambert",
+					"dissolve": 0.45,
+					"dissolveEdgeWidth": 0.08,
+					"dissolveEdgeColor": [1.0, 0.6, 0.2],
+					"dissolveEdgeIntensity": 4.0,
+					"dissolveScale": 2
+				}
+			}
+		},
+		{
+			"id": 5,
+			"name": "Box (Toon Outline)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [-3.0, 1.0, 0.0],
+					"rotation": [0.0, 30.0, 0.0],
+					"scale": [1.8, 1.8, 1.8]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Box",
+					"color": [0.3, 0.55, 0.9, 1.0],
+					"shadingType": "Toon",
+					"outlineWidth": 0.004,
+					"dissolve": 0.5,
+					"dissolveEdgeWidth": 0.1,
+					"dissolveEdgeColor": [0.3, 0.8, 1.0],
+					"dissolveEdgeIntensity": 4.0,
+					"dissolveScale": 1
+				}
+			}
+		},
+		{
+			"id": 6,
+			"name": "Cylinder (Unlit)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [0.0, 1.0, 0.0],
+					"rotation": [0.0, 0.0, 0.0],
+					"scale": [1.8, 2.0, 1.8]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Cylinder",
+					"color": [0.9, 0.85, 0.3, 1.0],
+					"shadingType": "Unlit",
+					"dissolve": 0.4,
+					"dissolveEdgeWidth": 0.06,
+					"dissolveEdgeColor": [1.0, 0.3, 0.1],
+					"dissolveEdgeIntensity": 6.0,
+					"dissolveScale": 2
+				}
+			}
+		},
+		{
+			"id": 7,
+			"name": "Tube (Additive)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [3.0, 1.0, 0.0],
+					"rotation": [0.0, 0.0, 0.0],
+					"scale": [2.0, 2.0, 2.0]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Tube",
+					"color": [0.2, 0.5, 1.0, 1.0],
+					"surface": "Additive",
+					"shadingType": "Unlit",
+					"dissolve": 0.5,
+					"dissolveEdgeWidth": 0.1,
+					"dissolveEdgeColor": [0.6, 0.9, 1.0],
+					"dissolveEdgeIntensity": 3.0,
+					"dissolveScale": 3
+				}
+			}
+		},
+		{
+			"id": 8,
+			"name": "Capsule (PBR)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [6.0, 2.0, 0.0],
+					"rotation": [0.0, 0.0, 0.0],
+					"scale": [1.6, 1.6, 1.6]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Capsule",
+					"color": [0.8, 0.8, 0.85, 1.0],
+					"shadingType": "PBR",
+					"metallic": 1.0,
+					"roughness": 0.3,
+					"dissolve": 0.35,
+					"dissolveEdgeWidth": 0.05,
+					"dissolveEdgeColor": [0.6, 1.0, 0.3],
+					"dissolveEdgeIntensity": 5.0,
+					"dissolveScale": 2
+				}
+			}
+		},
+		{
+			"id": 9,
+			"name": "Sphere (Amount 0)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [-6.0, 1.0, 4.0],
+					"rotation": [0.0, 0.0, 0.0],
+					"scale": [2.0, 2.0, 2.0]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Sphere",
+					"color": [0.85, 0.15, 0.2, 1.0],
+					"shadingType": "HalfLambert"
+				}
+			}
+		}
+	]
+}
