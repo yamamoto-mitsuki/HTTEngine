@@ -16,11 +16,12 @@ void PostProcess::Initialize(uint32_t width, uint32_t height) {
 	depthOfField_.Initialize(width, height);
 	bloom_.Initialize(width, height);
 	lens_.Initialize();
+	fxaa_.Initialize();
 	RegisterGV();
 	GlobalVariables::GetInstance()->LoadGroup("PostEffect"); // 保存済みがあれば読む
 	ApplyGV();
-	LogManager::Log(std::format("PostEffect Bloom={} Lens={} Threshold={:.2f} Intensity={:.2f} Vignette={:.2f} ToneMap={} Exposure={:.2f} Saturation={:.2f}", kBloomEnabled, kLensEnabled, bloom_.kThreshold,
-	        bloom_.kIntensity, lens_.kVignette, static_cast<int>(lens_.toneMap), lens_.kExposure, lens_.kSaturation));
+	LogManager::Log(std::format("PostEffect Bloom={} Lens={} Threshold={:.2f} Intensity={:.2f} Vignette={:.2f} ToneMap={} Exposure={:.2f} Saturation={:.2f} AntiAliasing={}", kBloomEnabled, kLensEnabled,
+	        bloom_.kThreshold, bloom_.kIntensity, lens_.kVignette, static_cast<int>(lens_.toneMap), lens_.kExposure, lens_.kSaturation, static_cast<int>(antiAliasing_)));
 }
 
 //=============================================================================
@@ -44,6 +45,11 @@ void PostProcess::Prepare(RenderTexture& scene, RenderTexture& depthSource, cons
 	// --- 自分のポストエフェクト：Game ビュー・製品版だけ（Scene ビューは、レンズと同じく掛けない。ギズモ・クリックの位置とずれる効果があるため）---
 	if (mode == PostEffectMode::All) {
 		ApplyCustomEffects(depthSource, windowTitle, cameraCB);
+	}
+
+	// --- アンチエイリアス：HDR の最後（レンズの前）。Scene ビューにも掛ける（絵が動かないので、ギズモ・クリックの位置とずれない）---
+	if (mode != PostEffectMode::None) {
+		ApplyAntiAliasing();
 	}
 }
 
@@ -70,7 +76,7 @@ void PostProcess::ApplyCustomEffects(RenderTexture& depthSource, const std::wstr
 	depthSource.BeginShaderRead();
 	for (const PostEffectRequest* effect : customEffects_) {
 		// 描く先は、今読む絵（source_）でない方の作業用の絵。3D の絵（scene）には書かない（後でギズモの線が、その深度を読む）
-		RenderTexture* target = (source_ == work_.get()) ? customWork_.get() : work_.get();
+		RenderTexture* target = OtherWork(source_);
 		frame.sourceIndex = source_->GetSRVSlot();
 		target->PreDraw();
 		RenderQueue::FlushPostEffect(*effect, frame, cameraCB);
@@ -78,6 +84,26 @@ void PostProcess::ApplyCustomEffects(RenderTexture& depthSource, const std::wstr
 		source_ = target; // 次の効果・レンズは、今描いた絵を読む
 	}
 	depthSource.EndShaderRead();
+}
+
+//=============================================================================
+// アンチエイリアス（自分のポストエフェクトの後・レンズの前。HDR のうちに、ゲームの解像度のまま掛ける）
+//=============================================================================
+void PostProcess::ApplyAntiAliasing() {
+	if (antiAliasing_ == AntiAliasingMode::None) {
+		return;
+	}
+	// 縮めた絵の置き場は source_ でない方、描く先はその反対（source_ と同じ絵になってもよい。source_ は縮めるパスで読み終わる）
+	// 3D の絵（scene）には書かない（後でギズモの線が、その深度を読む）。source_ が scene なら、縮めた絵は work_・描く先は customWork_
+	RenderTexture* encoded = OtherWork(source_);
+	RenderTexture* output = OtherWork(encoded);
+	fxaa_.Render(*source_, *encoded, *output, lens_.kExposure); // 露出はカメラの上書きを混ぜた後の値（画面で見える明るさで縁を探す）
+	source_ = output;
+}
+
+// ===== 作業用の絵のうち、current でない方 =====
+RenderTexture* PostProcess::OtherWork(const RenderTexture* current) const {
+	return (current == work_.get()) ? customWork_.get() : work_.get();
 }
 
 //=============================================================================
@@ -144,6 +170,14 @@ void PostProcess::RegisterGV() {
 	// 色の調整。Enabled は無い（Saturation 1 で何も変わらない＝切ったのと同じ）
 	post.Category("ColorAdjust")
 		.Add("Saturation", lens_.kSaturation);
+	// アンチエイリアス。Mode が None なら掛けない。Subpix 以下は FXAA の調整（初めの値は FXAA 3.11 と同じ）
+	// Debug を Edges にすると、FXAA が混ぜた所だけを色で出す（赤＝横向きの縁・緑＝縦向きの縁）
+	post.Category("AntiAliasing")
+		.Add("Mode", GlobalVariables::MakeEnumCombo(antiAliasing_))
+		.Add("Subpix", fxaa_.kSubpix)
+		.Add("EdgeThreshold", fxaa_.kEdgeThreshold)
+		.Add("EdgeThresholdMin", fxaa_.kEdgeThresholdMin)
+		.Add("Debug", GlobalVariables::MakeEnumCombo(fxaa_.debugView));
 }
 
 void PostProcess::ApplyGV() {
@@ -171,6 +205,12 @@ void PostProcess::ApplyGV() {
 	lens_.dither = (kDitherEnabled != 0);
 
 	lens_.kSaturation = gv->Get<float>(s, "ColorAdjust", "Saturation");
+
+	antiAliasing_ = GlobalVariables::GetEnumCombo<AntiAliasingMode>(gv->Get<GlobalVariables::ComboItem>(s, "AntiAliasing", "Mode"));
+	fxaa_.kSubpix = gv->Get<float>(s, "AntiAliasing", "Subpix");
+	fxaa_.kEdgeThreshold = gv->Get<float>(s, "AntiAliasing", "EdgeThreshold");
+	fxaa_.kEdgeThresholdMin = gv->Get<float>(s, "AntiAliasing", "EdgeThresholdMin");
+	fxaa_.debugView = GlobalVariables::GetEnumCombo<FXAADebugView>(gv->Get<GlobalVariables::ComboItem>(s, "AntiAliasing", "Debug"));
 }
 
 

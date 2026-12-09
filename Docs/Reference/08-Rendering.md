@@ -260,6 +260,23 @@ renderer.material.outline.baseColorMix = 1.0f; // 物の色の濃い線にする
 - Game ビュー・製品版・Scene ビューに掛かる。View → Scene View → Post Effects を切ると、Scene ビューは外れる。
 - カメラごとに変えるなら Camera Volume の Color Adjust → Saturation（切り替えで補間する）。作りは `../Tasks/TriggerSaturationScreenPosition.md` のパートB。
 
+## アンチエイリアス（Settings → PostEffect → AntiAliasing）
+
+形の縁・トゥーンの影の境目・輪郭線のギザギザをなめらかにする。シーン全体に1つ（`Parameters/PostEffect/AntiAliasing.json`）。今は FXAA（1 枚の絵の明るさの差から縁を探し、縁を横切る向きに隣と混ぜる）。
+
+| 項目 | 中身 |
+|---|---|
+| Mode | **None**：掛けない／**FXAA**（初めの値） |
+| Subpix | 細かいギザギザ（1 ピクセルの点・細い線）をぼかす強さ（0〜1。初めは 0.75）。下げるとテクスチャ・細い線がくっきり残り、上げるとなめらかだがぼやける |
+| EdgeThreshold | 縁とみなす明るさの差（近くの一番明るい所に対する割合。初めは 0.166）。0.125 で多く拾う・0.25 で少し |
+| EdgeThresholdMin | 暗い所で、これより小さい差は縁としない（初めは 0.0833）。暗い所の細かい模様を残す |
+| Debug | **Edges** にすると、混ぜた所だけを色で出す（赤＝横向きの縁・緑＝縦向きの縁。濃いほど多く混ぜた）。縁でない所は暗くした元の絵 |
+
+- 掛けるのは **自分のポストエフェクトの後・レンズ（歪み・露出・トーンマップ）の前**。HDR の絵を、ゲームの解像度のまま、明るさで割って 0〜1 に縮めてから掛け、後で戻す（明るく光る物の縁もなめらかになる）。
+- Game ビュー・製品版・Scene ビューに掛かる。View → Scene View → Post Effects を切ると、Scene ビューは外れる。
+- ギズモの線・2D（Sprite・Text・UI）は後に重ねるので掛からない（ぼけない）。
+- 作り：`../Tasks/AntiAliasing.md`。
+
 ## 自分のポストエフェクト（Post Effect Renderer）
 
 **Add Component → Rendering3D → Post Effect Renderer**（`PostEffectRendererComponent`）。ゲームの `resources/` の下に置いた `.shader`（`category: PostEffect`）で、画面全体にポストエフェクトを掛ける。掛けるのは **ブルームの後・レンズ（露出・トーンマップ）の前**（HDR の絵）。シーンに何個でも置ける。

@@ -252,6 +252,7 @@
     <ClCompile Include="HTTEngine\Graphics\Pipeline\ShaderPackageLoader.cpp" />
     <ClCompile Include="HTTEngine\Graphics\Pipeline\VertexFormat.cpp" />
     <ClCompile Include="HTTEngine\Graphics\PostEffect\BloomPass.cpp" />
+    <ClCompile Include="HTTEngine\Graphics\PostEffect\FXAAPass.cpp" />
     <ClCompile Include="HTTEngine\Graphics\PostEffect\LensPass.cpp" />
     <ClCompile Include="HTTEngine\Graphics\PostEffect\PostProcess.cpp" />
     <ClCompile Include="HTTEngine\Graphics\Profiling\GPUProfiler.cpp" />
@@ -561,6 +562,7 @@
     <ClInclude Include="HTTEngine\Graphics\Pipeline\ShaderPackageLoader.h" />
     <ClInclude Include="HTTEngine\Graphics\Pipeline\VertexFormat.h" />
     <ClInclude Include="HTTEngine\Graphics\PostEffect\BloomPass.h" />
+    <ClInclude Include="HTTEngine\Graphics\PostEffect\FXAAPass.h" />
     <ClInclude Include="HTTEngine\Graphics\PostEffect\LensPass.h" />
     <ClInclude Include="HTTEngine\Graphics\PostEffect\PostProcess.h" />
     <ClInclude Include="HTTEngine\Graphics\Profiling\GPUProfiler.h" />
@@ -726,6 +728,10 @@
     <None Include="HTTEngine\Shader\Data\Post\DepthOfFieldDownsample.CS.shader" />
     <None Include="HTTEngine\Shader\Data\Post\Fullscreen.VS.shader" />
     <None Include="HTTEngine\Shader\Data\Post\Lens.PS.shader" />
+    <None Include="HTTEngine\Shader\Data\Post\AntiAliasing\AntiAliasing.hlsli.shader" />
+    <None Include="HTTEngine\Shader\Data\Post\AntiAliasing\FXAA.hlsli.shader" />
+    <None Include="HTTEngine\Shader\Data\Post\AntiAliasing\FXAA.PS.shader" />
+    <None Include="HTTEngine\Shader\Data\Post\AntiAliasing\FXAAEncode.PS.shader" />
     <None Include="HTTEngine\Shader\Data\Post\PostEffect.hlsli.shader" />
     <None Include="HTTEngine\Shader\Data\Post\ToneMap.hlsli.shader" />
     <None Include="HTTEngine\Shader\Data\Resources\Texture.hlsli.shader" />

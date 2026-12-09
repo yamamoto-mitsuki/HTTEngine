@@ -99,6 +99,7 @@ std::optional<RootBind> RootSignatureManager::NameToRole(std::string_view name) 
 	    {"gDrawData",             RootBind::DrawData            },
 	    {"gShadow",               RootBind::Shadow              },
 	    {"gPostEffect",           RootBind::PostEffect          },
+	    {"gFXAA",                 RootBind::FXAA                },
 	};
 
 	if (auto it = table.find(name); it != table.end()) {

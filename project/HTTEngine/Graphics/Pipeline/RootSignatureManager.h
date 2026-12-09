@@ -33,6 +33,7 @@ enum class RootBind {
 	DrawData,             // 描き手が描く物ごとに送る値（形・進み具合など。中身は描き手ごとの構造体。PS）
 	Shadow,               // 影の受け方（影の量の画面の番号。ModelのPS）
 	PostEffect,           // 自分のポストエフェクトの共通の値（前の段の絵・深度の番号・画面の大きさ・時間・Weight。PS）
+	FXAA,                 // FXAA のパラメータ（読む絵の番号・1 ピクセルの UV・露出・しきい値。PS）
 };
 
 // マージ後の1リソース（reflection情報 + どのステージから見えるか）

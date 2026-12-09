@@ -217,6 +217,9 @@
     <Filter Include="HTTEngine\Shader\Data\Post">
       <UniqueIdentifier>{2ce23ab2-1393-4100-a9d1-f27f7c294cb0}</UniqueIdentifier>
     </Filter>
+    <Filter Include="HTTEngine\Shader\Data\Post\AntiAliasing">
+      <UniqueIdentifier>{e6454e4a-3cd3-4eb8-8dea-30477dee9c76}</UniqueIdentifier>
+    </Filter>
     <Filter Include="HTTEngine\Shader\Data\Resources">
       <UniqueIdentifier>{125ca237-1487-47bf-80d9-4cda363ce8b0}</UniqueIdentifier>
     </Filter>
@@ -619,6 +622,9 @@
       <Filter>HTTEngine\Graphics\Pipeline</Filter>
     </ClCompile>
     <ClCompile Include="HTTEngine\Graphics\PostEffect\BloomPass.cpp">
+      <Filter>HTTEngine\Graphics\PostEffect</Filter>
+    </ClCompile>
+    <ClCompile Include="HTTEngine\Graphics\PostEffect\FXAAPass.cpp">
       <Filter>HTTEngine\Graphics\PostEffect</Filter>
     </ClCompile>
     <ClCompile Include="HTTEngine\Graphics\PostEffect\DepthOfFieldPass.cpp">
@@ -1519,6 +1525,9 @@
     <ClInclude Include="HTTEngine\Graphics\PostEffect\BloomPass.h">
       <Filter>HTTEngine\Graphics\PostEffect</Filter>
     </ClInclude>
+    <ClInclude Include="HTTEngine\Graphics\PostEffect\FXAAPass.h">
+      <Filter>HTTEngine\Graphics\PostEffect</Filter>
+    </ClInclude>
     <ClInclude Include="HTTEngine\Graphics\PostEffect\DepthOfFieldPass.h">
       <Filter>HTTEngine\Graphics\PostEffect</Filter>
     </ClInclude>
@@ -2112,6 +2121,18 @@
     </None>
     <None Include="HTTEngine\Shader\Data\Post\Lens.PS.shader">
       <Filter>HTTEngine\Shader\Data\Post</Filter>
+    </None>
+    <None Include="HTTEngine\Shader\Data\Post\AntiAliasing\AntiAliasing.hlsli.shader">
+      <Filter>HTTEngine\Shader\Data\Post\AntiAliasing</Filter>
+    </None>
+    <None Include="HTTEngine\Shader\Data\Post\AntiAliasing\FXAA.hlsli.shader">
+      <Filter>HTTEngine\Shader\Data\Post\AntiAliasing</Filter>
+    </None>
+    <None Include="HTTEngine\Shader\Data\Post\AntiAliasing\FXAA.PS.shader">
+      <Filter>HTTEngine\Shader\Data\Post\AntiAliasing</Filter>
+    </None>
+    <None Include="HTTEngine\Shader\Data\Post\AntiAliasing\FXAAEncode.PS.shader">
+      <Filter>HTTEngine\Shader\Data\Post\AntiAliasing</Filter>
     </None>
     <None Include="HTTEngine\Shader\Data\Post\PostEffect.hlsli.shader">
       <Filter>HTTEngine\Shader\Data\Post</Filter>

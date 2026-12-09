@@ -1,0 +1,261 @@
+{
+	"version": 5,
+	"entities": [
+		{
+			"id": 1,
+			"name": "Main Camera",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [0.0, 2.5, -9.0],
+					"rotation": [12.0, 0.0, 0.0],
+					"scale": [1.0, 1.0, 1.0]
+				},
+				"Camera": {
+					"fovY": 50.0,
+					"nearZ": 0.1,
+					"farZ": 1000.0,
+					"priority": 0,
+					"backgroundType": "Skybox"
+				}
+			}
+		},
+		{
+			"id": 2,
+			"name": "Directional Light",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [0.0, 6.0, 0.0],
+					"rotation": [40.0, -50.0, 0.0],
+					"scale": [1.0, 1.0, 1.0]
+				},
+				"Directional Light": {
+					"color": [1.0, 1.0, 1.0],
+					"intensity": 1.0,
+					"castsShadows": true,
+					"shadowMapSize": "Size4096",
+					"shadowDistance": 30.0,
+					"shadowStrength": 1.0,
+					"shadowBias": 0.05
+				}
+			}
+		},
+		{
+			"id": 3,
+			"name": "Ground (Checker)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [0.0, -0.05, 10.0],
+					"rotation": [0.0, 0.0, 0.0],
+					"scale": [30.0, 0.1, 40.0]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Box",
+					"color": [1.0, 1.0, 1.0, 1.0],
+					"texture": "HTTEngine/Resources/Model/simpleSkin/uvChecker.png",
+					"uvScale": [8.0, 8.0],
+					"shadingType": "Toon"
+				}
+			}
+		},
+		{
+			"id": 4,
+			"name": "Thin Pole 10",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [-5.5, 1.6, 0.0],
+					"rotation": [0.0, 0.0, 10.0],
+					"scale": [0.06, 3.0, 0.06]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Cylinder",
+					"color": [0.95, 0.95, 0.95, 1.0],
+					"shadingType": "Toon"
+				}
+			}
+		},
+		{
+			"id": 5,
+			"name": "Thin Pole 30",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [-4.5, 1.6, 0.0],
+					"rotation": [0.0, 0.0, 30.0],
+					"scale": [0.06, 3.0, 0.06]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Cylinder",
+					"color": [0.95, 0.95, 0.95, 1.0],
+					"shadingType": "Toon"
+				}
+			}
+		},
+		{
+			"id": 6,
+			"name": "Thin Pole 60",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [-3.5, 1.6, 0.0],
+					"rotation": [0.0, 0.0, 60.0],
+					"scale": [0.06, 3.0, 0.06]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Cylinder",
+					"color": [0.95, 0.95, 0.95, 1.0],
+					"shadingType": "Toon"
+				}
+			}
+		},
+		{
+			"id": 7,
+			"name": "Thin Pole 85",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [-3.0, 2.8, 0.0],
+					"rotation": [0.0, 0.0, 85.0],
+					"scale": [0.06, 3.0, 0.06]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Cylinder",
+					"color": [0.95, 0.95, 0.95, 1.0],
+					"shadingType": "Toon"
+				}
+			}
+		},
+		{
+			"id": 8,
+			"name": "Walker (Toon Outline)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [-0.5, 0.0, 0.0],
+					"rotation": [0.0, 200.0, 0.0],
+					"scale": [1.0, 1.0, 1.0]
+				},
+				"Animator": {
+					"enabled": true,
+					"animation": "HTTEngine/Resources/Model/human/walk.gltf",
+					"clip": "Armature|mixamo.com|Layer0",
+					"speed": 1.0,
+					"loop": true,
+					"playOnStart": true,
+					"previewTime": 0.3
+				},
+				"Model Renderer": {
+					"enabled": true,
+					"model": "HTTEngine/Resources/Model/human/walk.gltf",
+					"texture": "",
+					"shadingType": "Toon",
+					"rimColor": [1.0, 0.95, 0.85],
+					"rimIntensity": 1.5,
+					"rimWidth": 0.25,
+					"rimSoftness": 0.02,
+					"outlineWidth": 0.003
+				}
+			}
+		},
+		{
+			"id": 9,
+			"name": "Sphere (Toon Hard)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [1.5, 1.0, 0.0],
+					"rotation": [0.0, 0.0, 0.0],
+					"scale": [2.0, 2.0, 2.0]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Sphere",
+					"color": [0.85, 0.15, 0.2, 1.0],
+					"shadingType": "Toon",
+					"toonShadeColor": [0.55, 0.45, 0.8],
+					"toonThreshold": 0.65,
+					"toonSoftness": 0.0,
+					"outlineWidth": 0.004
+				}
+			}
+		},
+		{
+			"id": 10,
+			"name": "Dark Wall",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [4.5, 1.6, 1.0],
+					"rotation": [0.0, 0.0, 0.0],
+					"scale": [3.4, 3.2, 0.1]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Box",
+					"color": [0.03, 0.03, 0.04, 1.0],
+					"shadingType": "HalfLambert"
+				}
+			}
+		},
+		{
+			"id": 11,
+			"name": "Emissive Bar 8 (15)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [4.5, 2.4, 0.8],
+					"rotation": [0.0, 0.0, 15.0],
+					"scale": [2.6, 0.05, 0.05]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Box",
+					"color": [0.1, 0.1, 0.1, 1.0],
+					"shadingType": "HalfLambert",
+					"emissive": [1.0, 0.6, 0.2],
+					"emissiveIntensity": 8.0
+				}
+			}
+		},
+		{
+			"id": 12,
+			"name": "Emissive Bar 8 (40)",
+			"parent": 0,
+			"active": true,
+			"components": {
+				"Transform": {
+					"translation": [4.5, 1.2, 0.8],
+					"rotation": [0.0, 0.0, -40.0],
+					"scale": [2.6, 0.05, 0.05]
+				},
+				"Primitive Renderer": {
+					"enabled": true,
+					"shape": "Box",
+					"color": [0.1, 0.1, 0.1, 1.0],
+					"shadingType": "HalfLambert",
+					"emissive": [0.3, 0.7, 1.0],
+					"emissiveIntensity": 8.0
+				}
+			}
+		}
+	]
+}
